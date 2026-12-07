@@ -1,0 +1,4 @@
+{"exp": "E2.0", "tag": "epoch0_frozen", "text_head_acc": 67.22, "last_ridge": 78.44, "lam_ridge": 100.0, "last_rp10k": 82.07, "lam_rp10k": 316227.7660168379, "elapsed_min": 13.3}
+{"exp": "E2.0", "tag": "epoch1", "text_head_acc": 81.79, "last_ridge": 84.82, "lam_ridge": 100.0, "last_rp10k": 87.37, "lam_rp10k": 562341.3251903491, "elapsed_min": 27.3}
+{"exp": "E2.0", "tag": "epoch2", "text_head_acc": 87.46, "last_ridge": 87.22, "lam_ridge": 100.0, "last_rp10k": 88.96, "lam_rp10k": 562341.3251903491, "elapsed_min": 41.1}
+{"exp": "E2.0", "tag": "epoch3", "text_head_acc": 89.14, "last_ridge": 88.04, "lam_ridge": 100.0, "last_rp10k": 89.61, "lam_rp10k": 562341.3251903491, "elapsed_min": 55.0}

@@ -1,0 +1,64 @@
+% SPAN-CLIP, IJCAI-27 version (official IJCAI-27 kit: ijcai27.sty, named.bst).
+% Main track limit: 7 pages + at most 2 pages for references.
+\documentclass{article}
+\pdfpagewidth=8.5in
+\pdfpageheight=11in
+\usepackage{ijcai27}
+\usepackage{times}
+\usepackage{soul}
+\usepackage{url}
+\usepackage[hidelinks]{hyperref}
+\usepackage[utf8]{inputenc}
+\usepackage[small]{caption}
+\usepackage{graphicx}
+\usepackage{amsmath,amssymb}
+\usepackage{amsthm}
+\usepackage{booktabs}
+\usepackage{placeins}
+\usepackage{algorithm}
+\usepackage{algorithmic}
+\usepackage{xcolor}
+\usepackage{tikz}
+\usetikzlibrary{positioning,arrows.meta,fit,backgrounds,calc}
+\usepackage[capitalize,noabbrev]{cleveref}
+\usepackage[switch]{lineno}
+\linenumbers
+\urlstyle{same}
+\newtheorem{proposition}{Proposition}
+% the shared text uses natbib-style commands; map them to the IJCAI ones
+\newcommand{\citep}[1]{\cite{#1}}
+\newcommand{\citet}[1]{\citeauthor{#1}~\shortcite{#1}}
+\newif\ifshort \shorttrue
+\input{../shared/macros}
+
+\pdfinfo{
+/TemplateVersion (IJCAI.2027.0)
+}
+
+\title{Closed-Form Model Selection for Exemplar-Free Class-Incremental Learning with CLIP}
+
+\author{
+    Anonymous Author(s)
+    \affiliations
+    Anonymous Institution
+    \emails
+    anon@example.com
+}
+
+\begin{document}
+\maketitle
+
+\begin{abstract}
+\input{../shared/abstract}
+\end{abstract}
+
+\input{../shared/front}
+\input{../shared/method}
+\input{../shared/experiments}
+\input{../shared/back}
+
+% IJCAI: pages after 7 may hold references only, so every float is placed before them.
+\FloatBarrier
+\bibliographystyle{named}
+\bibliography{../shared/refs}
+\end{document}

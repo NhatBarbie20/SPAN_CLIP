@@ -1,0 +1,161 @@
+% ---------------------------------------------------------------- Phương pháp
+\section{Phương pháp}
+\label{sec:method}
+
+\subsection{Bài toán và Tổng quan}
+Các tác vụ $t = 1, \dots, T$ đến tuần tự. Tác vụ $t$ cung cấp tập ảnh huấn luyện $\mathcal{D}_t = \{(x_i, y_i)\}$ thuộc tập lớp $\mathcal{C}_t$ rời rạc với các tác vụ trước; đặt $\mathcal{C}_{\le t} = \bigcup_{s \le t} \mathcal{C}_s$. Sau tác vụ $t$, mô hình phân loại trên toàn bộ $\mathcal{C}_{\le t}$ mà không lưu ảnh nào từ tác vụ cũ. Bộ mã hoá ảnh $f_{\thetav}$ của CLIP được thích nghi bằng LoRA; bộ mã hoá văn bản được đóng băng và tạo ra một vector chuẩn đơn vị $\bfm{t}_c$ cho mỗi lớp từ mẫu câu ``a good photo of a \{class\}.''
+
+Tại mỗi tác vụ $t$, \method{} thực hiện bốn bước: (i) thích nghi backbone trên $\mathcal{D}_t$ với phép chiếu mềm và co cập nhật, (ii) dời trung bình phân phối Gauss lưu cho các lớp cũ theo độ trôi của backbone, (iii) giải head ridge dạng đóng từ đặc trưng thật của $\mathcal{D}_t$ và giả-đặc trưng lớp cũ, và (iv) ghép head với bộ phân loại zero-shot. \Cref{fig:pipeline} tóm tắt toàn bộ quy trình.
+
+\input{fig_pipeline_vi}
+
+\subsection{Trích xuất đặc trưng}
+Gọi $\bfm{c}_\ell(x) \in \R^{768}$ là token CLS sau block $\ell$ của bộ mã hoá ảnh. Ta xây dựng đặc trưng nhiều tầng:
+\begin{equation}
+\bfm{u}(x) = \big[\, \mathrm{N}(\mathrm{LN}(\bfm{c}_\ell(x))) \,\big]_{\ell = 8}^{12} \in \R^{d},
+\end{equation}
+với $d = 3840$, trong đó $\mathrm{LN}$ là chuẩn hoá tầng không tham số và $\mathrm{N}$ là chuẩn hoá $\ell_2$, đi kèm ánh xạ ngẫu nhiên cố định kiểu RanPAC~\citep{mcdonnell2023ranpac}:
+\begin{equation}
+\psiv(x) = \relu\!\big(\bfm{R}^\top \bfm{u}(x)\big) \in \R^{M},
+\end{equation}
+với $\bfm{R}_{jk} \sim \mathcal{N}(0, 1)$ và $M = 10^4$. Vector embedding ảnh cuối $\bfm{z}(x)$ (đã chuẩn hoá $\ell_2$) chỉ dùng cho hàm mất mát khi huấn luyện LoRA và cho chuyên gia zero-shot.
+
+\subsection{Head Ridge dạng đóng và GCV có trọng số}
+\label{sec:head}
+Với các dòng dữ liệu $(\psiv_i, \bfm{y}_i, w_i)$ có nhãn one-hot $\bfm{y}_i$ và trọng số $w_i > 0$, head là nghiệm hồi quy ridge có trọng số:
+\begin{equation}
+\begin{aligned}
+\bfm{W}_\lambda &= (\bfm{G} + \lambda \bfm{I})^{-1} \bfm{C}, \\
+\bfm{G} &= \textstyle\sum_i w_i \psiv_i \psiv_i^\top, \qquad \bfm{C} = \textstyle\sum_i w_i \psiv_i \bfm{y}_i^\top .
+\end{aligned}
+\label{eq:ridge}
+\end{equation}
+Do chỉ phụ thuộc vào cặp thống kê đủ $(\bfm{G}, \bfm{C})$, head bất biến với thứ tự xuất hiện của các dòng. Với một lần phân rã trị riêng $\bfm{G} = \bfm{V} \operatorname{diag}(e_k) \bfm{V}^\top$ và gọi $\tilde{\bfm{c}}_k$ là hàng thứ $k$ của $\bfm{V}^\top \bfm{C}$, tổng bình phương phần dư có trọng số và bậc tự do hiệu dụng có dạng đóng cho mọi $\lambda$:
+\begin{align}
+\mathrm{RSS}(\lambda) &= \sum_i w_i \|\bfm{y}_i\|^2 - \sum_k \frac{\|\tilde{\bfm{c}}_k\|^2 (e_k + 2\lambda)}{(e_k + \lambda)^2}, \\
+\df(\lambda) &= \sum_k \frac{e_k}{e_k + \lambda} .
+\end{align}
+Trong cài đặt thực tế, để tránh triệt tiêu số học khi $M$ lớn hơn số mẫu, $\mathrm{RSS}(\lambda)$ được tính theo dạng tương đương không âm $(\sum_i w_i \|\bfm{y}_i\|^2 - \sum_{e_k > 0} \|\tilde{\bfm{c}}_k\|^2/e_k) + \sum_{e_k > 0} \|\tilde{\bfm{c}}_k\|^2 \lambda^2 / [e_k(e_k+\lambda)^2]$.
+
+\paragraph{Vì sao tổng trọng số là cỡ mẫu sai.}
+Đặt $q_i = \psiv_i^\top (\bfm{G} + \lambda \bfm{I})^{-1} \psiv_i$ và đòn bẩy (leverage) của dòng $i$ là $h_i = w_i q_i$, thoả $\sum_i h_i = \df(\lambda)$. Phần dư bỏ-một-mẫu của ridge có trọng số là $\bfm{r}_i / (1 - h_i)$~\citep{allen1974press}, nên rủi ro LOO là $\sum_i w_i \|\bfm{r}_i\|^2 (1 - h_i)^{-2} / \sum_i w_i$. GCV thay mỗi $h_i$ bằng một giá trị chung, tự nhiên nhất là trung bình có trọng số $\bar h = \sum_i w_i h_i / \sum_i w_i$. Dưới gợi ý $q_i \approx q$, ta có $\df = q \sum_i w_i$ và
+\begin{equation}
+\bar h = \frac{q \sum_i w_i^2}{\sum_i w_i} = \frac{\df(\lambda)}{\neff}, \quad
+\neff = \frac{(\sum_i w_i)^2}{\sum_i w_i^2},
+\end{equation}
+chính là cỡ mẫu hiệu dụng của \citet{kish1965}. Từ đó ta định nghĩa:
+\begin{equation}
+\begin{aligned}
+\GCV_w(\lambda) &= \frac{\mathrm{RSS}(\lambda)}{\big(1 - \df(\lambda)/\neff\big)^2}, \\
+\lambda^\star &= \arg\min_{\lambda \in \Lambda_{\mathrm{adm}}} \GCV_w(\lambda),
+\end{aligned}
+\label{eq:gcv}
+\end{equation}
+suy biến về GCV chuẩn khi $w_i \equiv 1$. Giả định $q_i \approx q$ chỉ mang tính gợi ý; lý do chặt chẽ khẳng định $\neff$ là lựa chọn đúng nằm ở tính bất biến theo thang trọng số: nhân mọi trọng số với $k > 0$ cho $\bfm{W}_{k\lambda} = \bfm{W}_\lambda$, $\df(k\lambda) = \df(\lambda)$, $\mathrm{RSS}(k\lambda) = k\,\mathrm{RSS}(\lambda)$ và giữ nguyên $\neff$, nên $\GCV_w$ luôn chọn cùng một head ở mọi thang trọng số. Ngược lại, nếu dùng $\sum_i w_i$ thay cho $\neff$, mẫu số tiến về $1$ khi trọng số lớn, tiêu chí suy biến thành $\mathrm{RSS}$ và chọn $\lambda$ nhỏ nhất trên lưới (lỗi đã gặp ở tác vụ 2--3 của ImageNet-R).
+
+\paragraph{Tập chấp nhận được.}
+GCV chỉ xác định khi $\df < \neff$ và thiếu ổn định khi $\df \to \neff$ (xảy ra ở các tác vụ đầu khi số mẫu nhỏ hơn $M$). Ta giới hạn miền tìm kiếm vào:
+\begin{equation}
+\Lambda_{\mathrm{adm}} = \big\{\lambda : \df(\lambda) < \rho \min\!\big(\neff,\, \textstyle\sum_i w_i\big)\big\},
+\end{equation}
+với $\rho = 0.9$ (chú ý $\neff \le n_{\mathrm{rows}}$ luôn đúng theo bất đẳng thức Cauchy--Schwarz, nên tập này trùng khớp hoàn toàn với điều kiện $\min(\sum_i w_i, n_{\mathrm{rows}}, \neff)$ trong mã nguồn).
+
+\paragraph{Cân bằng lớp.}
+Mỗi ảnh thật của lớp $c$ nhận trọng số $w_i = \kappa / n_c$ và mỗi lớp cũ (sinh từ bộ nhớ) nhận tổng trọng số $\kappa$, sao cho mọi lớp có tổng khối lượng bằng nhau ($\kappa = 500$). Bước này đặc biệt quan trọng với tập lệch lớp như ImageNet-R (38 đến 349 ảnh huấn luyện mỗi lớp).
+
+\subsection{Bộ nhớ lớp dạng Gauss}
+\label{sec:memory}
+Với mỗi lớp $c$, ta lưu trung bình $\muv_c$ và xấp xỉ hạng $r_\Sigma = 64$ của hiệp phương sai $\Sig_c$ trong không gian $\bfm{u}$:
+\begin{equation}
+\Sig_c \approx \bfm{V}_c \bfm{\Lambda}_c \bfm{V}_c^\top + \sigma_c^2 (\bfm{I} - \bfm{V}_c \bfm{V}_c^\top),
+\end{equation}
+với $\sigma_c^2 = (\tr \Sig_c - \tr \bfm{\Lambda}_c) / (d - r_\Sigma)$. Ở các tác vụ sau, mỗi lớp cũ được sinh $n_s = 1000$ giả-đặc trưng bằng kỹ thuật lấy mẫu đối xứng (antithetic) và làm trắng trong $\operatorname{span}(\bfm{V}_c)$, đảm bảo trung bình mẫu bằng đúng $\muv_c$ và hiệp phương sai mẫu trong không gian con đó bằng đúng $\bfm{\Lambda}_c$. Các giả-đặc trưng này đóng góp vào $\bfm{G}$ qua $\psiv$. Đối với vế phải $\bfm{C}$, ta khử nhiễu Monte-Carlo bằng kỳ vọng giải tích Rao--Blackwell: tiền kích hoạt $\xi_j = \bfm{r}_j^\top \bfm{z}$ của vector Gauss $\bfm{z}$ có phân phối chuẩn với trung bình $m_j$ và độ lệch chuẩn $v_j$, suy ra:
+\begin{equation}
+\E[\relu(\xi_j)] = m_j \Phi(m_j / v_j) + v_j \varphi(m_j / v_j),
+\end{equation}
+với $\Phi, \varphi$ là hàm phân phối tích luỹ và hàm mật độ chuẩn tắc.
+
+\subsection{Thích nghi backbone với Phép chiếu mềm}
+\label{sec:adapt}
+LoRA hạng $r = 8$ ($\alpha = 16$) được gắn vào cả hai tầng tuyến tính của khối MLP trong toàn bộ 12 block ảnh: $\bfm{W}_0 + \tfrac{\alpha}{r} \bfm{B}\bfm{A}$. Tác vụ $t$ được huấn luyện bằng hàm cross-entropy chỉ trên các lớp $\mathcal{C}_t$, với logit $\tau\,\bfm{z}(x)^\top \bfm{t}_c$ ($\tau = 100$).
+
+Gọi $\bar{\bfm{S}} = \E_{\mathrm{old}}[\bfm{x}\bfm{x}^\top]$ là moment bậc hai đầu vào của tầng trên các tác vụ trước, ước lượng từ 1000 ảnh mỗi tác vụ đã học (cộng trung bình mọi token với trung bình riêng token CLS theo cùng trọng số, nhằm bảo vệ trực tiếp token CLS mà head sử dụng). Sau mỗi bước optimizer đề xuất lượng thay đổi $\Deltav_0$ của một nhân tử, ta thay bằng:
+\begin{equation}
+\Deltav = \Deltav_0 \big(\bfm{I} + \bar{\bfm{S}} / \varepsilon\big)^{-1}, \quad
+\varepsilon = c \, \tr(\bar{\bfm{S}}) / \dim(\bar{\bfm{S}}),
+\label{eq:softproj}
+\end{equation}
+với $c = 0.01$.
+
+\begin{proposition}
+\label{prop:softproj}
+$\Deltav$ trong \cref{eq:softproj} là nghiệm cực tiểu duy nhất của bài toán
+$\min_{\Deltav} \|\Deltav - \Deltav_0\|_F^2 + \varepsilon^{-1}\, \E_{\mathrm{old}} \|\Deltav \bfm{x}\|^2$.
+\end{proposition}
+\paragraph{Chứng minh.} Hàm mục tiêu bằng $\|\Deltav - \Deltav_0\|_F^2 + \varepsilon^{-1} \tr(\Deltav \bar{\bfm{S}} \Deltav^\top)$, lồi chặt theo $\Deltav$. Đặt đạo hàm $2(\Deltav - \Deltav_0) + 2\varepsilon^{-1}\Deltav\bar{\bfm{S}} = \bfm{0}$ thu được \cref{eq:softproj}. \qed
+
+Các hướng có năng lượng dữ liệu cũ $e$ lớn bị nhân với hệ số $\varepsilon / (\varepsilon + e)$; phép chiếu không gian rỗng cứng là giới hạn $\varepsilon \to 0$. Vì phép chiếu tác động lên \emph{bước cập nhật đã thực hiện}, nó hợp lệ với mọi bộ tối ưu kể cả AdamW. Tính tối ưu của \cref{prop:softproj} là theo từng bước và từng nhân tử (bỏ qua tương tác bậc hai giữa $\Deltav_{\bfm{A}}$ và $\Deltav_{\bfm{B}}$, đo khoảng cách bằng chuẩn Frobenius). Với $\bfm{A}$, đầu vào là $\bfm{x}$; với $\bfm{B}$, đầu vào là $\tfrac{\alpha}{r}\bfm{A}\bfm{x}$ có moment bậc hai $(\alpha/r)^2 \bfm{A}\bar{\bfm{S}}\bfm{A}^\top$.
+
+\paragraph{Co cập nhật (Update shrinkage).}
+Sau khi kết thúc huấn luyện tác vụ $t$, cập nhật được thu nhỏ đều theo công thức $\thetav_t = \thetav_{t-1} + s\,(\hat{\thetav}_t - \thetav_{t-1})$ với $s = 0.5$ cho mọi tác vụ, kể cả tác vụ đầu tiên.
+
+\subsection{Bù trôi đặc trưng chọn bằng LOCO}
+\label{sec:drift}
+Sau tác vụ $t$, các tâm $\muv_c$ lưu cho lớp cũ vẫn nằm ở hệ toạ độ của $\thetav_{t-1}$. Các ảnh của $\mathcal{D}_t$ cho phép trích xuất cặp $(\bfm{u}_i^-, \bfm{u}_i^+)$ lần lượt dưới $\thetav_{t-1}$ và $\thetav_t$. Ta khớp một mô hình drift affine ridge:
+\begin{equation}
+\begin{aligned}
+\bfm{\delta}_{\eta}(\bfm{u}) &= \bfm{D}_\eta^\top \tilde{\bfm{u}}, \\
+\bfm{D}_\eta &= \arg\min_{\bfm{D}} \sum_i \big\|\bfm{u}_i^+ - \bfm{u}_i^- - \bfm{D}^\top \tilde{\bfm{u}}_i\big\|^2 + \eta \|\bfm{D}\|_F^2,
+\end{aligned}
+\end{equation}
+với $\tilde{\bfm{u}} = [\bfm{u}^-; 1]$, rồi chỉ dời trung bình mọi lớp cũ $\muv_c \leftarrow \muv_c + \bfm{\delta}_\eta(\muv_c)$ và giữ nguyên $\Sig_c$.
+
+Vì mô hình được khớp trên các lớp hiện tại nhưng áp dụng lên các lớp \emph{khác}, các tiêu chí trong phân phối (như GCV hay bỏ-một-mẫu) ước lượng sai rủi ro ngoại suy. Do đó ta chọn $\eta$ bằng sai số bỏ-một-lớp (LOCO):
+\begin{equation}
+\LOCO(\eta) = \!\sum_{k \in \mathcal{C}_t}\! \big\| \bfm{\delta}_\eta^{(-k)}(\muv_k^-) - (\muv_k^+ - \muv_k^-) \big\|^2 ,
+\label{eq:loco}
+\end{equation}
+trong đó $\bfm{\delta}_\eta^{(-k)}$ khớp trên $\mathcal{D}_t$ đã loại bỏ lớp $k$. Một lần phân rã trị riêng cho mỗi lớp bị bỏ cho phép tính toàn bộ đường $\LOCO(\eta)$. Mức độ dự đoán được của drift được tóm tắt bằng $R^2_{\LOCO} = 1 - \min_\eta \LOCO(\eta) / \sum_{k} \|\muv_k^+ - \muv_k^-\|^2$. Cần lưu ý lớp $k$ bị giữ lại vẫn là lớp mà backbone mới vừa học qua, nên LOCO là đại diện (proxy) cho sai số trên lớp cũ chứ không phải ước lượng trực tiếp trên lớp cũ.
+
+\subsection{Ghép với Chuyên gia Zero-Shot}
+\label{sec:fusion}
+Gọi $\bfm{s}(x) = \bfm{W}_{\lambda^\star}^\top \psiv(x)$ là điểm của head trên các lớp đã gặp. Dự đoán cuối cùng là tích chuyên gia (Product of Experts)~\citep{hinton2002poe}:
+\begin{equation}
+\begin{aligned}
+\log p(y \mid x) ={}& \log \softmax\!\big(\beta\, \bfm{s}(x)\big)_y \\
+ &+ a\, \log \softmax\!\big(\tau\, \bfm{T}^\top \bfm{z}(x)\big)_y + \mathrm{const},
+\end{aligned}
+\label{eq:poe}
+\end{equation}
+với các cột của $\bfm{T}$ là embedding văn bản của các lớp đã gặp. Do head đã thấy ảnh huấn luyện $\mathcal{D}_t$, điểm $\bfm{s}_i$ trên chúng bị lạc quan. Điểm bỏ-một-mẫu của head ridge có công thức đóng chính xác:
+\begin{equation}
+\bfm{s}_{-i} = \frac{\bfm{s}_i - h_i \bfm{y}_i}{1 - h_i},
+\end{equation}
+với đòn bẩy $h_i$ từ \cref{sec:head}. Ta chọn lần lượt $\beta$ rồi $a$ trên các lưới nhỏ bằng cách cực tiểu hoá NLL của \cref{eq:poe} dùng $\bfm{s}_{-i}$ trên tối đa 6000 ảnh của tác vụ hiện tại, không dùng ảnh cũ hay tập kiểm thử. Ta dùng embedding ảnh $\bfm{z}$ từ backbone đã thích nghi; dù hơi lạc quan trên $\mathcal{D}_t$, phương án này tránh thêm một lượt forward từ CLIP đóng băng và cao hơn khoảng $0.4$ điểm Last trên ImageNet-R.
+
+\begin{table}[t]
+\setlength{\tabcolsep}{3.5pt}
+\caption{Các tham số của \method{} và cách xác định (dùng chung cho mọi bộ dữ liệu).
+$^{\dagger}$Trừ hàng $c^{*}$ (chọn theo test): ImageNet-R $c = 0.3$ (\cref{tab:imr}), CUB-200 $c = 0.1$ (\cref{tab:cub}).
+$^{\ddagger}$Thêm sau chẩn đoán trên test ImageNet-R.}
+\label{tab:knobs}
+\centering
+\small
+\begin{tabular}{@{}ll@{}}
+\toprule
+Tham số & Cách xác định \\
+\midrule
+Chính quy hoá head $\lambda$ & $\GCV_w$ (\cref{eq:gcv}) \\
+Chính quy hoá drift $\eta$ & LOCO (\cref{eq:loco}) \\
+Ghép $a$, nhiệt độ $\beta$ & NLL LOO (\cref{sec:fusion}) \\
+\midrule
+Hệ số co cập nhật $s = 0.5$ & chỉnh trên CIFAR-100 \\
+Độ mạnh chiếu $c = 0.01$ & chỉnh trên CIFAR-100$^{\dagger}$ \\
+Cân bằng lớp $\kappa = 500$ & cố định$^{\ddagger}$ \\
+Hiệp phương sai $r_\Sigma = 64, n_s = 1000$ & cố định \\
+LoRA $r = 8$, $3$ epoch, lr $10^{-3}$ & cố định \\
+$M = 10^4$, tầng 8--12 & cố định \\
+$\rho = 0.9$; lưới $\lambda, \eta, \beta, a$ & cố định \\
+\bottomrule
+\end{tabular}
+\end{table}

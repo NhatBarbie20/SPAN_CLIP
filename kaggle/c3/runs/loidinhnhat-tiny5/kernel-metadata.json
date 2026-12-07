@@ -1,0 +1,18 @@
+{
+ "id": "loidinhnhat/cl-clip-c3-tiny5",
+ "title": "CL CLIP c3 tiny5",
+ "code_file": "run_c3.py",
+ "language": "python",
+ "kernel_type": "script",
+ "is_private": true,
+ "enable_gpu": true,
+ "enable_tpu": false,
+ "enable_internet": true,
+ "dataset_sources": [
+  "loidinhnhat/cl-clip-c3data"
+ ],
+ "kernel_sources": [],
+ "competition_sources": [],
+ "model_sources": [],
+ "machine_shape": "NvidiaTeslaT4"
+}

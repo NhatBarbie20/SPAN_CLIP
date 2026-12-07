@@ -1,0 +1,31 @@
+﻿# Python & Jupyter
+__pycache__/
+*.py[cod]
+.ipynb_checkpoints/
+*.egg-info/
+
+# File đặc trưng / checkpoint / dataset nặng (> 100 MB)
+*.pt
+*.pth
+*.ckpt
+*.bin
+*.tar.gz
+*.zip
+**/data/
+kaggle/results/cl-clip-*/
+
+# Paper tham khảo tải về
+papers/
+
+# File tạm LaTeX
+*.aux
+*.bbl
+*.blg
+*.log
+*.out
+*.fls
+*.fdb_latexmk
+*.synctex.gz
+
+.DS_Store
+Thumbs.db

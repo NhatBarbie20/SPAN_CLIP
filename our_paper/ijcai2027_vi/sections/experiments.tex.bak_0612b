@@ -1,0 +1,268 @@
+% ---------------------------------------------------------------- Thực nghiệm
+\section{Thực nghiệm}
+\label{sec:experiments}
+
+\subsection{Thiết lập}
+\paragraph{Giao thức.}
+CLIP ViT-B/16 với trọng số OpenAI, học tăng dần theo lớp không lưu mẫu. Chúng tôi báo cáo \emph{Avg} (trung bình độ chính xác đo sau mỗi tác vụ) và \emph{Last} (độ chính xác sau tác vụ cuối), tính theo \% trên tập kiểm thử gồm mọi lớp đã gặp.
+\textbf{CIFAR-100}~\citep{krizhevsky2009cifar}: 100 lớp chia đều thành 10, 20 hoặc 50 tác vụ.
+\textbf{ImageNet-R}~\citep{hendrycks2021imagenetr}: 200 lớp chia đều thành 10 hoặc 20 tác vụ.
+\textbf{TinyImageNet}~\citep{le2015tiny}: tác vụ đầu 100 lớp, các tác vụ sau 20, 10 hoặc 5 lớp (6, 11 hoặc 21 tác vụ) theo giao thức của \citet{zheng2023zscl}.
+\textbf{CUB-200}~\citep{wah2011cub} (bộ \emph{held-out}): 200 loài chim, chia tập 9430 ảnh huấn luyện / 2358 ảnh kiểm thử như \citet{zhou2025adam} và \citet{huang2024rapf}, 10 tác vụ mỗi tác vụ 20 lớp (B0 Inc20). Bộ này không được dùng khi xây dựng cấu hình của \method{}; thứ tự lớp sinh bằng hoán vị ngẫu nhiên với seed 1993, 0 và 2024.
+Trừ khi đánh dấu \one{}, số liệu của ta là trung bình và độ lệch chuẩn qua 3 thứ tự lớp (thứ tự mặc định của kho mã nguồn baseline và hai thứ tự ngẫu nhiên).
+
+\paragraph{Các phương pháp đối chứng.}
+Số liệu công bố (\pap) lấy từ bài gốc hoặc bảng đối chiếu của DMNSP (trung bình 5 seed) và MG-CLIP (trung bình 3 thứ tự lớp), gồm MoE-Adapters~\citep{yu2024moe}, MagMax~\citep{marczak2024magmax}, RAPF~\citep{huang2024rapf}, và adapter kết hợp phép chiếu gradient GPM~\citep{saha2021gpm}, TRGP~\citep{lin2022trgp}. Chúng tôi cũng chạy lại mã nguồn chính thức của MG-CLIP~\citep{huang2025mgclip} và DMNSP~\citep{kang2025dmnsp} trên cùng cách chia tập với 1 thứ tự lớp (\rerun). Ngoài ra, ta chạy SimpleCIL~\citep{zhou2025adam}, RAPF~\citep{huang2024rapf}, ENGINE~\citep{zhou2025engine} và BoFA~\citep{li2026bofa} bằng bộ công cụ C3Box~\citep{sun2026c3box} (\cbx) trên đúng dữ liệu và thứ tự lớp seed 1993 của ta, giữ nguyên siêu tham số mặc định của C3Box và không lưu mẫu; đây là 1 thứ tự lớp nên chỉ dùng để đối chiếu thô. Do MG-CLIP không có cấu hình TinyImageNet, hàng MG-CLIP ở bộ này là bản ta chuyển sang dùng siêu tham số CIFAR-100 và số epoch do quy tắc của chính MG-CLIP chọn. Các số đánh dấu \unv{} thuộc công trình đồng thời năm 2026~\citep{segpcl2026,gr4cil2026,dulbe2026}, đã đối chiếu bài gốc nhưng không cùng điều kiện: cả ba chỉ báo cáo 10 tác vụ với 1 giá trị không kèm độ lệch chuẩn và lưu prototype thị giác theo lớp; GR4CIL thêm một nhánh LoRA cho mỗi tác vụ và chạy cả $T$ nhánh lúc kiểm thử; SeGP-CL có thêm nhánh prototype bù trôi nên ta liệt kê thêm biến thể chỉ dùng CLIP (``SeGP-CL (CLIP)'').
+
+\paragraph{Cài đặt.}
+Cùng một cấu hình thống nhất dùng cho mọi bộ dữ liệu (\cref{tab:knobs}): LoRA hạng 8 ($\alpha = 16$) trên hai tầng MLP của cả 12 block ảnh, AdamW, lr $10^{-3}$ theo lịch OneCycle, 3 epoch mỗi tác vụ, batch 64, cắt co giãn ngẫu nhiên ($0.6$--$1$) và lật ngang. Lưới tìm kiếm: $\lambda$ gồm 41 điểm chia log trong $[10^{-3}, 10^{7}]$; $\eta$ gồm 17 điểm trong $[10^{-3}, 10^{5}]$; $\beta \in \{0.3, 1, 3, 10, 30, 100\}$; $a \in \{0, 0.125, \dots, 8\}$ theo luỹ thừa của 2. \emph{Frozen} là cùng head ridge trên backbone đóng băng.
+
+\subsection{Kết quả chính}
+\label{sec:results}
+
+\begin{table*}[t]
+\caption{CIFAR-100, Avg / Last (\%). Cao nhất in đậm, cao nhì gạch chân theo từng cột.
+\pap: số từ bài gốc; \rerun: ta chạy lại mã nguồn chính thức (1 thứ tự lớp); \unv: công trình đồng thời 2026, khác điều kiện (\cref{sec:experiments}); \one: của ta, 1 thứ tự lớp. Bốn bảng kết quả chính dùng cùng một danh sách phương pháp; ``--'': chưa có số trên chia tập đó. Các hàng L2P++, DualPrompt, CODA-Prompt, SLCA, ADAM-Adapter và PROOF lấy từ bảng của RAPF (RAPF chạy lại các phương pháp này với CLIP OpenAI). \cbx: ta chạy bằng C3Box với siêu tham số mặc định của C3Box, cùng dữ liệu, 1 thứ tự lớp (seed 1993). \textsuperscript{e}: có lưu mẫu cũ (exemplar). $c^{*}$: $c$ chọn theo độ chính xác test trên từng bộ (ImageNet-R $c = 0.3$, CUB-200 $c = 0.1$); trên CIFAR-100 và TinyImageNet $c^{*} = 0.01$, trùng hàng ngay trên.}
+\label{tab:cifar}
+\centering
+\small
+\begin{tabular}{@{}lcccccc@{}}
+\toprule
+ & \multicolumn{2}{c}{10 tác vụ} & \multicolumn{2}{c}{20 tác vụ} & \multicolumn{2}{c}{50 tác vụ} \\
+\cmidrule(lr){2-3}\cmidrule(lr){4-5}\cmidrule(lr){6-7}
+Phương pháp & Avg & Last & Avg & Last & Avg & Last \\
+\midrule
+Zero-shot CLIP\pap & 74.47 & 65.92 & 75.20 & 65.74 & 75.67 & 65.94 \\
+LwF-VR\pap & 78.81 & 70.75 & 74.54 & 63.54 & 71.02 & 59.45 \\
+ZSCL\pap & 82.15 & 73.65 & 80.39 & 69.58 & 79.92 & 67.36 \\
+L2P++\pap & 81.90 & 73.08 & 79.18 & 68.67 & -- & -- \\
+DualPrompt\pap & 81.45 & 72.51 & 79.74 & 69.91 & -- & -- \\
+CODA-Prompt\pap & 76.98 & 62.25 & 69.78 & 41.98 & -- & -- \\
+SLCA\pap & 80.53 & 67.58 & 78.96 & 66.84 & -- & -- \\
+ADAM-Adapter\pap & 75.76 & 65.50 & 70.18 & 58.12 & -- & -- \\
+PROOF\textsuperscript{e}\pap & 84.88 & 76.29 & 85.12 & 76.13 & -- & -- \\
+SimpleCIL\cbx & 79.10 & 70.08 & -- & -- & -- & -- \\
+MoE-Adapters\pap & 85.21 & 77.52 & 83.72 & 76.20 & 83.60 & 75.24 \\
+MagMax\pap & 85.63 & 79.00 & -- & 76.84 & -- & -- \\
+RAPF\pap & 86.19 & 79.04 & \second{86.87} & 79.26 & -- & -- \\
+RAPF\cbx & -- & -- & -- & -- & 80.04 & 65.57 \\
+Adapter + GPM\pap & 86.73 & 79.14 & 85.01 & 76.80 & 82.81 & 73.60 \\
+Adapter + TRGP\pap & 85.69 & 77.82 & 84.80 & 76.14 & 83.70 & 73.67 \\
+DMNSP\pap & 87.59 & 79.94 & 85.29 & 76.96 & 83.66 & 74.58 \\
+DMNSP\rerun & 87.25 & 79.43 & 85.04 & 77.23 & 84.11 & 75.01 \\
+MG-CLIP\pap & 87.00 & 80.57 & -- & 79.31 & -- & -- \\
+MG-CLIP\rerun & 86.98 & 80.16 & 85.75 & 77.86 & \second{85.03} & 76.12 \\
+ENGINE\cbx & -- & -- & -- & -- & -- & -- \\
+BoFA\cbx & 83.57 & 75.53 & -- & -- & -- & -- \\
+\midrule
+GR4CIL\unv & 89.35 & 83.22 & -- & 79.52 & -- & -- \\
+DuLBE\unv & 89.5 & 84.2 & -- & -- & -- & -- \\
+SeGP-CL\unv & \second{89.8} & \second{84.6} & -- & -- & -- & -- \\
+SeGP-CL (CLIP)\unv & 88.2 & 83.2 & -- & -- & -- & -- \\
+\midrule
+Frozen (của ta) & 88.56\one & 82.64\one & -- & \second{82.81}\one & -- & \second{82.81}\one \\
+\method{}, chỉ head & -- & -- & -- & -- & -- & -- \\
+\method{}, $c{=}0.01$ & \best{90.42}\std{0.54} & \best{85.42}\std{0.13} & \best{89.87}\std{0.32} & \best{84.47}\std{0.35} & \best{89.02}\std{0.36} & \best{83.06}\std{0.25} \\
+\method{}, $c^{*}$ & -- & -- & -- & -- & -- & -- \\
+\bottomrule
+\end{tabular}
+\end{table*}
+
+\begin{table*}[t]
+\caption{TinyImageNet, tác vụ đầu 100 lớp, sau đó 20 / 10 / 5 lớp mỗi tác vụ; Avg / Last (\%). Ký hiệu như \cref{tab:cifar}. Hàng MG-CLIP là bản ta chuyển sang bộ này. ``Chỉ head'': \method{} chưa bật chuyên gia văn bản, cân bằng lớp và $\GCV_w$, trung bình 3 thứ tự lớp trừ Inc\,5.}
+\label{tab:tiny}
+\centering
+\small
+\begin{tabular}{@{}lcccccc@{}}
+\toprule
+ & \multicolumn{2}{c}{Inc 20 (6 tác vụ)} & \multicolumn{2}{c}{Inc 10 (11 tác vụ)} & \multicolumn{2}{c}{Inc 5 (21 tác vụ)} \\
+\cmidrule(lr){2-3}\cmidrule(lr){4-5}\cmidrule(lr){6-7}
+Phương pháp & Avg & Last & Avg & Last & Avg & Last \\
+\midrule
+Zero-shot CLIP\pap & 69.62 & 65.30 & 69.55 & 65.59 & 69.49 & 65.30 \\
+LwF-VR\pap & 77.56 & 70.89 & 74.12 & 67.05 & 69.94 & 63.89 \\
+ZSCL\pap & 80.27 & 73.57 & 78.61 & 71.62 & 77.18 & 68.30 \\
+L2P++\pap & -- & -- & -- & -- & -- & -- \\
+DualPrompt\pap & -- & -- & -- & -- & -- & -- \\
+CODA-Prompt\pap & -- & -- & -- & -- & -- & -- \\
+SLCA\pap & -- & -- & -- & -- & -- & -- \\
+ADAM-Adapter\pap & -- & -- & -- & -- & -- & -- \\
+PROOF\textsuperscript{e}\pap & -- & -- & -- & -- & -- & -- \\
+SimpleCIL\cbx & -- & -- & 68.72 & 65.84 & -- & -- \\
+MoE-Adapters\pap & 81.12 & 76.81 & 80.23 & 76.35 & 79.96 & 75.77 \\
+MagMax\pap & -- & -- & -- & -- & -- & -- \\
+RAPF\pap & -- & -- & -- & -- & -- & -- \\
+RAPF\cbx & 78.31 & 74.25 & 77.00 & 72.45 & 75.38 & 71.01 \\
+Adapter + GPM\pap & 82.82 & 78.24 & 81.84 & 76.54 & 81.12 & 75.58 \\
+Adapter + TRGP\pap & 81.91 & 78.34 & 81.69 & 77.94 & 81.49 & 77.89 \\
+DMNSP\pap & 83.28 & 79.14 & 82.70 & 77.94 & 81.96 & 77.10 \\
+DMNSP\rerun & 82.62 & 78.66 & 82.45 & 78.05 & 81.87 & 77.32 \\
+MG-CLIP\pap & -- & -- & -- & -- & -- & -- \\
+MG-CLIP\rerun{} (bản chuyển) & 81.68 & 77.55 & 79.61 & 75.23 & 76.34 & 72.22 \\
+ENGINE\cbx & -- & -- & -- & -- & -- & -- \\
+BoFA\cbx & -- & -- & 74.04 & 70.66 & -- & -- \\
+\midrule
+GR4CIL\unv & -- & -- & -- & -- & -- & -- \\
+DuLBE\unv & -- & -- & -- & -- & -- & -- \\
+SeGP-CL\unv & -- & -- & -- & -- & -- & -- \\
+SeGP-CL (CLIP)\unv & -- & -- & -- & -- & -- & -- \\
+\midrule
+Frozen (của ta) & 80.35\one & 77.21\one & 80.38\one & 77.21\one & 80.36\one & 77.21\one \\
+\method{}, chỉ head & \second{84.21}\std{0.06} & \second{81.24}\std{0.37} & \second{84.22}\std{0.20} & \second{81.16}\std{0.07} & \best{84.41}\one & \second{81.02}\one \\
+\method{}, $c{=}0.01$ & \best{84.56}\std{0.26} & \best{81.47}\std{0.12} & \best{84.38}\std{0.43} & \best{81.40}\std{0.09} & \second{84.30}\std{0.22} & \best{81.12}\std{0.08} \\
+\method{}, $c^{*}$ & -- & -- & -- & -- & -- & -- \\
+\bottomrule
+\end{tabular}
+\end{table*}
+
+\begin{table}[t]
+\caption{ImageNet-R, Avg / Last (\%). Ký hiệu như \cref{tab:cifar}. Hàng $c^{*}$: độ mạnh phép chiếu tăng từ $c = 0.01$ lên $0.3$ riêng cho bộ này sau khi xem độ chính xác test (\cref{sec:ablation}). DMNSP / MG-CLIP\rerun{} ở 20 tác vụ dùng thứ tự lớp trong cấu hình ImageNet-R của MG-CLIP.}
+\label{tab:imr}
+\centering
+\small
+\setlength{\tabcolsep}{1.5pt}
+\begin{tabular}{@{}lcccc@{}}
+\toprule
+ & \multicolumn{2}{c}{10 tác vụ} & \multicolumn{2}{c}{20 tác vụ} \\
+\cmidrule(lr){2-3}\cmidrule(lr){4-5}
+Phương pháp & Avg & Last & Avg & Last \\
+\midrule
+Zero-shot CLIP\pap & 79.12 & 72.00 & -- & -- \\
+LwF-VR\pap & -- & -- & -- & -- \\
+ZSCL\pap & -- & -- & -- & -- \\
+L2P++\pap & 81.67 & 75.98 & 76.87 & 68.78 \\
+DualPrompt\pap & 82.01 & 75.77 & 77.07 & 69.41 \\
+CODA-Prompt\pap & 78.00 & 67.52 & 75.23 & 64.53 \\
+SLCA\pap & 75.92 & 70.37 & 80.18 & 73.57 \\
+ADAM-Adapter\pap & 78.65 & 71.35 & 76.71 & 68.75 \\
+PROOF\textsuperscript{e}\pap & 82.83 & 77.05 & 82.69 & 77.25 \\
+SimpleCIL\cbx & 78.29 & 70.60 & -- & -- \\
+MoE-Adapters\pap & 85.28 & 80.77 & -- & 79.58 \\
+MagMax\pap & 87.13 & 80.85 & -- & 80.18 \\
+RAPF\pap & 85.58 & 80.28 & 86.28 & 79.62 \\
+RAPF\cbx & -- & -- & -- & -- \\
+Adapter + GPM\pap & 86.18 & 80.11 & 86.73 & 80.65 \\
+Adapter + TRGP\pap & 86.24 & 81.29 & 86.07 & 81.21 \\
+DMNSP\pap & 87.49 & 81.94 & 86.81 & 82.72 \\
+DMNSP\rerun & 86.93 & 81.45 & 86.47 & 80.40 \\
+MG-CLIP\pap & 87.58 & 82.67 & -- & 82.12 \\
+MG-CLIP\rerun & 87.59 & 82.67 & 87.30 & 81.58 \\
+ENGINE\cbx & 84.86 & 79.25 & -- & -- \\
+BoFA\cbx & 84.67 & 79.12 & -- & -- \\
+\midrule
+GR4CIL\unv & \best{89.50} & 84.15 & -- & 81.36 \\
+DuLBE\unv & 88.4 & 84.3 & -- & -- \\
+SeGP-CL\unv & \second{88.9} & \second{84.8} & -- & -- \\
+SeGP-CL (CLIP)\unv & 87.4 & 83.9 & -- & -- \\
+\midrule
+Frozen (của ta) & 84.10\one & 77.90\one & 84.53\one & 77.90\one \\
+\method{}, chỉ head & -- & -- & -- & -- \\
+\method{}, $c{=}0.01$ & 87.87\std{0.41} & 83.57\std{0.09} & \second{87.92}\std{0.40} & \second{83.08}\std{0.09} \\
+\method{}, $c^{*}$ & 88.85\std{0.33} & \best{84.94}\std{0.25} & \best{88.91}\std{0.36} & \best{84.14}\std{0.24} \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\begin{table}[t]
+\caption{CUB-200 (bộ held-out), B0 Inc20 (10 tác vụ), CLIP ViT-B/16 OpenAI, Avg / Last (\%). Ký hiệu như \cref{tab:cifar}; số \pap{} lấy từ bảng 4 của RAPF. Frozen và \method{}: trung bình 3 thứ tự lớp. DMNSP và MG-CLIP không có cấu hình CUB-200 nên ta dùng siêu tham số ImageNet-R của mỗi phương pháp (bản chuyển).}
+\label{tab:cub}
+\centering
+\small
+\begin{tabular}{@{}lcc@{}}
+\toprule
+Phương pháp & Avg & Last \\
+\midrule
+Zero-shot CLIP\pap & 60.60 & 51.16 \\
+LwF-VR\pap & -- & -- \\
+ZSCL\pap & -- & -- \\
+L2P++\pap & 71.90 & 62.99 \\
+DualPrompt\pap & 71.74 & 62.14 \\
+CODA-Prompt\pap & 66.61 & 50.88 \\
+SLCA\pap & 73.30 & 60.39 \\
+ADAM-Adapter\pap & 78.80 & 70.61 \\
+PROOF\textsuperscript{e}\pap & 83.11 & 75.53 \\
+SimpleCIL\cbx & 83.26 & 75.02 \\
+MoE-Adapters\pap & -- & -- \\
+MagMax\pap & -- & -- \\
+RAPF\pap & 83.04 & 76.34 \\
+RAPF\cbx & -- & -- \\
+Adapter + GPM\pap & -- & -- \\
+Adapter + TRGP\pap & -- & -- \\
+DMNSP\pap & -- & -- \\
+DMNSP\rerun{} (bản chuyển) & 73.54 & 60.01 \\
+MG-CLIP\pap & -- & -- \\
+MG-CLIP\rerun{} (bản chuyển) & 78.07 & 68.15 \\
+ENGINE\cbx & 85.61 & 79.18 \\
+BoFA\cbx & 85.64 & 79.90 \\
+\midrule
+GR4CIL\unv & -- & -- \\
+DuLBE\unv & -- & -- \\
+SeGP-CL\unv & -- & -- \\
+SeGP-CL (CLIP)\unv & -- & -- \\
+\midrule
+Frozen (của ta) & 86.74\std{0.64} & 80.04\std{0.07} \\
+\method{}, chỉ head & -- & -- \\
+\method{}, $c{=}0.01$ & \second{87.45}\std{0.56} & \second{81.34}\std{0.11} \\
+\method{}, $c^{*}$ & \best{87.65}\std{0.61} & \best{81.68}\std{0.32} \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\paragraph{CIFAR-100 (\cref{tab:cifar}).}
+\method{} dẫn đầu cả ba cách chia tập, vượt các baseline công bố và chạy lại từ $5$ đến $7$ điểm Last. Phần lớn ưu thế này đã có sẵn ở head đóng băng ($82.6$--$82.8$ Last bất kể số tác vụ). Thích nghi backbone đóng góp thêm $2.8$ điểm ở 10 tác vụ và $0.3$ điểm ở 50 tác vụ (nơi chuyên gia văn bản làm giảm Last trung bình $0.35$ điểm so với chỉ dùng head, $83.41$). Vì vậy độ bền theo độ dài chuỗi chủ yếu thuộc về head giải tích đóng băng. Cả ba cách chia đều lấy trung bình 3 thứ tự lớp; độ lệch chuẩn của Last không quá $0.35$.
+
+\paragraph{ImageNet-R (\cref{tab:imr}).}
+\method{} vượt MG-CLIP $0.3$ Avg / $0.9$ Last ở 10 tác vụ và vượt DMNSP $1.1$ Avg / $0.4$ Last ở 20 tác vụ (chênh Avg ở 10 tác vụ nằm trong 1 độ lệch chuẩn). So với bản chạy lại ở 20 tác vụ, mức hơn là $0.6$ Avg / $1.5$ Last (MG-CLIP) và $1.5$ / $2.7$ (DMNSP); DMNSP chạy lại thấp hơn số công bố $2.3$ Last. ENGINE và BoFA chạy bằng C3Box ở 10 tác vụ đạt $84.86 / 79.25$ và $84.67 / 79.12$, thấp hơn \method{} ($c = 0.01$) khoảng $3$ Avg / $4.3$ Last. Trong nhóm công trình 2026, \method{} ngang bằng SeGP-CL bản chỉ CLIP ($87.4 / 83.9$), thấp hơn $0.5$--$1.6$ Avg và $0.6$--$1.2$ Last so với các cấu hình dùng thêm nhánh prototype hoặc chạy $T$ nhánh LoRA. Khi nới phép chiếu lên $c = 0.3$ (hàng $c^{*}$), \method{} đạt $88.85 / 84.94$ và $88.91 / 84.14$ qua 3 thứ tự lớp ($+1.4$ và $+1.1$ Last so với $c = 0.01$; $c = 0.1$ cho $88.57 / 84.74$ và $88.59 / 84.00$), và Last ở 10 tác vụ cao nhất bảng, kể cả nhóm 2026. Do $c$ lớn gây hại trên CIFAR-100 và TinyImageNet (\cref{tab:udrift}), giá trị $c$ của hàng này được chọn theo độ chính xác test trên ImageNet-R.
+
+\paragraph{TinyImageNet (\cref{tab:tiny}).}
+Qua 3 thứ tự lớp, \method{} vượt DMNSP chạy lại $1.9$--$2.4$ Avg và $2.8$--$3.8$ Last, với Last gần như không đổi khi tác vụ nhỏ dần ($81.1$--$81.5$). Phần lớn mức lợi đã có ở biến thể chỉ head (chưa bật văn bản, cân bằng lớp và $\GCV_w$): cấu hình đầy đủ chỉ thêm $0.1$--$0.25$ Last, và ở Inc\,5 Avg thấp hơn bản chỉ head (1 thứ tự) $0.1$. Trên bộ này chuyên gia văn bản không đổi Last ở mọi cặp (chia tập, thứ tự). Các baseline chạy bằng C3Box thấp hơn rõ: RAPF đạt $71.0$--$74.3$ Last và BoFA $70.66$ Last (Inc\,10), dưới cả head đóng băng của ta ($77.21$).
+
+\paragraph{CUB-200, bộ held-out (\cref{tab:cub}).}
+Chạy nguyên cấu hình trên bộ này (chưa từng dùng khi thiết kế), \method{} cao hơn RAPF $4.4$ Avg / $5.0$ Last và cao hơn cả PROOF vốn lưu mẫu cũ. Trên cùng dữ liệu và thứ tự lớp seed 1993 chạy bằng C3Box, hai phương pháp mạnh nhất là BoFA ($85.64 / 79.90$) và ENGINE ($85.61 / 79.18$); \method{} hơn BoFA $1.8$ Avg / $1.4$ Last, và chính head đóng băng của ta ($86.74 / 80.04$) đã nhỉnh hơn cả hai. DMNSP và MG-CLIP chuyển sang bộ này với siêu tham số ImageNet-R tụt mạnh ($60.01$ và $68.15$ Last), cho thấy chúng nhạy với siêu tham số. Phần lớn khoảng cách đến từ head giải tích (frozen: $80.04$ Last); thích nghi backbone cộng thêm $1.30$ Last và tăng ở cả 3 thứ tự lớp. Với $c = 0.1$ (chọn theo test), \method{} đạt $87.65 / 81.68$, hơn frozen $1.64$ Last.
+
+\subsection{Phân tích thành phần (Ablations)}
+\label{sec:ablation}
+
+\begin{table}[tb]
+\caption{Phân tích thành phần trên ImageNet-R, 10 tác vụ, Avg / Last (\%). Khối đóng băng: 1 thứ tự lớp; khối thích nghi: 3 thứ tự lớp. Thứ tự thêm thành phần khác nhau giữa hai khối nên không so trực tiếp mức tăng giữa hai khối.}
+\label{tab:abl}
+\centering
+\small
+\begin{tabular}{@{}lcc@{}}
+\toprule
+Cấu hình & Avg & Last \\
+\midrule
+Head đóng băng (Frozen) & 84.10 & 77.90 \\
+\quad + cân bằng lớp & 85.69 & 80.28 \\
+\quad + chuyên gia văn bản (LOO) & 86.56 & 82.07 \\
+\midrule
+Thích nghi, chỉ head & 83.58\std{0.66} & 78.77\std{0.18} \\
+\quad + chuyên gia văn bản (LOO) & 86.95\std{0.48} & 82.38\std{0.09} \\
+\quad + cân bằng lớp & 87.80\std{0.30} & 83.32\std{0.26} \\
+\quad + $\GCV_w$ theo $\neff$ (\method{}) & 87.87\std{0.41} & 83.57\std{0.09} \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\paragraph{Nguồn gốc mức tăng (\cref{tab:abl}).}
+Trên ImageNet-R, chuyên gia văn bản đóng góp $3.6$ điểm Last và cân bằng lớp khoảng $1$ điểm. Thích nghi backbone cộng thêm $1.5$ điểm Last so với head đóng băng có cùng chuyên gia văn bản và cân bằng lớp ($83.57$ so với $82.07$). Nếu không có chuyên gia văn bản, head thích nghi không vượt head đóng băng về Avg.
+
+\paragraph{GCV có trọng số.}
+Khi dùng tổng trọng số làm cỡ mẫu, GCV chọn biên dưới lưới $\lambda = 10^{-3}$ ở tác vụ 2 và 3 của ImageNet-R (độ chính xác head $84.4$, $86.8$); với $\neff$ tiêu chí chọn $10^{4}$ và $3 \times 10^{3}$ ($91.9$, $89.6$). Sau khi ghép văn bản, chênh lệch nằm trong nhiễu (\cref{tab:abl}). So với giá trị tối ưu trên test của từng tác vụ (10 tác vụ, 1 thứ tự lớp), $\lambda$ do tiêu chí chọn mất tối đa $0.3$ Last và $\eta$ do LOCO chọn mất tối đa $0.1$; trọng số văn bản chọn bằng LOO gần tối ưu trên ImageNet-R nhưng mất $0.4$ Last trên CIFAR-100 và TinyImageNet.
+
+\paragraph{Bù trôi đặc trưng.}
+Với hệ số co $s = 0.5$, bù trôi LOCO cộng thêm $0.7$--$1.1$ điểm Last trên CIFAR-100 (ví dụ 10 tác vụ chỉ head: $85.57$ so với $84.49$ khi không bù) nhưng không tạo khác biệt đáng kể trên ImageNet-R và TinyImageNet do độ co đã giữ mức trôi nhỏ. Trong cùng pipeline ở 10 tác vụ, SDC, SLDC và DMC-OT chênh LOCO không quá $0.35$ Last, trừ SLDC trên ImageNet-R ($-0.95$).
+
+\paragraph{Độ mạnh phép chiếu.}
+Trên ImageNet-R, $c = 0.01$ chỉ giữ $7\%$ mỗi bước cập nhật nên backbone hầu như không thích nghi; $c = 0.1$ tăng độ trôi gấp 5 nhưng vẫn dự đoán tốt ($R^2_{\LOCO}$ từ $0.55$ đến $0.83$), và lợi ích của bù trôi tăng từ $0$ lên $0.5$--$1.2$ Last. Bỏ co cập nhật ($s = 1$) tại $c = 0.01$ không đổi kết quả ($87.34 / 83.43$), nên phép chiếu là nút thắt chính.
+
+
+\paragraph{Phần trôi không đoán được (\cref{tab:udrift}, phụ lục).}
+Cùng $c = 0.1$ giúp ImageNet-R nhưng làm giảm $0.45$ Last trên CIFAR-100 / TinyImageNet (10 tác vụ) và $6$--$9$ điểm ở chuỗi CIFAR-100 dài. Độ trôi thô không giải thích được điều này, còn phần trôi \emph{không đoán được} $\nu = \Delta_{\mathrm{rel}}(1 - R^2_{\LOCO})$ thì tách được hai nhóm: mọi cấu hình hại vượt nhiễu có $\nu \ge 0.014$, cấu hình tốt nhất mỗi bộ có $\nu \le 0.007$. Đây là quy tắc an toàn, không phải tối ưu (ImageNet-R tại $c = 1$ có $\nu = 0.020$ vẫn tăng $1.3$ Last). 6/7 dự đoán $\Delta$Last đặt trước khớp. Chọn $c$ mỗi tác vụ sao cho $\nu \le 0.01$ thu hồi lợi ích trên ImageNet-R mà không cần test ($+1.4$ và $+1.2$ Last) nhưng mất $0.3$--$0.8$ Last trên CIFAR-100, tăng theo độ dài chuỗi, nên ngân sách phải tính cho cả chuỗi chứ không cho từng tác vụ.
+
+\subsection{Hạn chế}
+\label{sec:limits}
+\textbf{Tham số thủ công và tập phát triển.} Các tiêu chí đóng chọn $\lambda, \eta, a, \beta$; trong khi $s$ và $c$ chỉnh trên CIFAR-100 (coi là bộ phát triển), $\kappa$ thêm sau phân tích ImageNet-R, luật dừng sớm bỏ sau phân tích TinyImageNet (\cref{sec:gaprule}), và hàng $c^{*}$ chọn trên test (ImageNet-R $c = 0.3$, CUB-200 $c = 0.1$). Thử nghiệm chọn $s$ theo tác vụ bằng quên mô phỏng trên ảnh huấn luyện held-out không phân biệt được các giá trị $s$ và kém $s = 0.5$ trên mọi bộ dữ liệu. CUB-200 không được dùng trong quá trình phát triển (\cref{tab:cub}).
+\textbf{Phạm vi tiêu chí.} Các thành phần đã biết gánh phần lớn độ chính xác; tham số do tiêu chí chọn ảnh hưởng nhỏ hơn $c$ và $s$, và tiêu chí chỉ ngoài mẫu trên tác vụ hiện tại, không trên lớp cũ.
+\textbf{Chi phí bộ nhớ.} Mỗi lớp lưu trung bình và nhân tử hiệp phương sai hạng $64$ trong chiều $d = 3840$ (khoảng $2.5 \times 10^5$ số thực), cộng ma trận Gram $M \times M$ và moment đầu vào $\bar{\bfm{S}}$ mỗi tầng LoRA.
+\textbf{Khả năng tổng quát.} Các lượt chạy lại baseline hiện mới có 1 thứ tự lớp; mọi ô của cấu hình đầy đủ trong bảng chính đã có 3 thứ tự. Với trọng số LAION-400M và cấu hình cũ, bản thích nghi thua head đóng băng (CUB-200 $73.8$ so với $79.9$ Last), nên thích nghi có thể gây hại khi đổi trọng số tiền huấn luyện.

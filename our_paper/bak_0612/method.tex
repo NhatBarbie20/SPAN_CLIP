@@ -1,0 +1,240 @@
+% ---------------------------------------------------------------- Method
+\section{Method}
+\label{sec:method}
+
+\subsection{Setting and Overview}
+Tasks $t = 1, \dots, T$ arrive in sequence. Task $t$ brings images $\mathcal{D}_t = \{(x_i, y_i)\}$ of a class
+set $\mathcal{C}_t$, disjoint from earlier ones; $\mathcal{C}_{\le t} = \bigcup_{s \le t} \mathcal{C}_s$. After
+task $t$ the model classifies among $\mathcal{C}_{\le t}$. No image of an earlier task is kept. The image encoder
+$f_{\thetav}$ of CLIP is adapted by LoRA; the text encoder is frozen and gives one unit-norm embedding
+$\bfm{t}_c$ per class from the prompt ``a good photo of a \{class\}.''
+
+After each task, \method{} (i) adapts the backbone on $\mathcal{D}_t$, (ii) moves the stored Gaussians of old
+classes to follow the backbone, (iii) solves a ridge head in closed form from the real features of
+$\mathcal{D}_t$ and pseudo-features of old classes, and (iv) fuses the head with the zero-shot classifier.
+\Cref{fig:pipeline} shows the pipeline\ifshort.\else{} and \Cref{alg:method} gives the procedure.\fi
+
+\input{../shared/fig_pipeline}
+
+\subsection{Features}
+Let $\bfm{c}_\ell(x) \in \R^{768}$ be the class token after block $\ell$. We use
+\begin{equation}
+\bfm{u}(x) = \big[\, \mathrm{N}(\mathrm{LN}(\bfm{c}_\ell(x))) \,\big]_{\ell = 8}^{12} \in \R^{d},
+\end{equation}
+with $d = 3840$, where $\mathrm{LN}$ is a parameter-free layer normalisation and $\mathrm{N}$ is $\ell_2$ normalisation, and a
+fixed random feature map~\citep{mcdonnell2023ranpac}
+\begin{equation}
+\psiv(x) = \relu\!\big(\bfm{R}^\top \bfm{u}(x)\big) \in \R^{M},
+\end{equation}
+with $\bfm{R}_{jk} \sim \mathcal{N}(0,1)$ and $M = 10^4$.
+
+\subsection{Closed-Form Head and Weighted GCV}
+\label{sec:head}
+Given rows $(\psiv_i, \bfm{y}_i, w_i)$ with one-hot targets and weights $w_i > 0$, the head is the weighted ridge
+solution
+\begin{equation}
+\begin{aligned}
+\bfm{W}_\lambda &= (\bfm{G} + \lambda \bfm{I})^{-1} \bfm{C}, \\
+\bfm{G} &= \textstyle\sum_i w_i \psiv_i \psiv_i^\top, \qquad \bfm{C} = \textstyle\sum_i w_i \psiv_i \bfm{y}_i^\top .
+\end{aligned}
+\label{eq:ridge}
+\end{equation}
+Only $(\bfm{G}, \bfm{C})$ are needed, so the head does not depend on the order in which rows arrive. With the
+eigendecomposition $\bfm{G} = \bfm{V} \operatorname{diag}(e_k) \bfm{V}^\top$ and $\tilde{\bfm{c}}_k$ the $k$-th
+row of $\bfm{V}^\top \bfm{C}$, the weighted residual sum of squares and the degrees of freedom are available for
+every $\lambda$ at the cost of one eigendecomposition:
+\begin{align}
+\mathrm{RSS}(\lambda) &= \sum_i w_i \|\bfm{y}_i\|^2 - \sum_k \frac{\|\tilde{\bfm{c}}_k\|^2 (e_k + 2\lambda)}{(e_k + \lambda)^2}, \\
+\df(\lambda) &= \sum_k \frac{e_k}{e_k + \lambda} .
+\end{align}
+
+\paragraph{Why the weight sum is the wrong sample size.}
+Write $q_i = \psiv_i^\top (\bfm{G} + \lambda \bfm{I})^{-1} \psiv_i$ and $h_i = w_i q_i$, the leverage of row
+$i$; $\sum_i h_i = \df(\lambda)$. The leave-one-out residual of a weighted ridge fit is
+$\bfm{r}_i / (1 - h_i)$~\citep{allen1974press}, so the leave-one-out risk is
+$\sum_i w_i \|\bfm{r}_i\|^2 (1 - h_i)^{-2} / \sum_i w_i$. GCV replaces each $h_i$ by a common value. The
+natural one is the $w$-weighted mean $\bar h = \sum_i w_i h_i / \sum_i w_i$. If $q_i \approx q$, then
+$\df = q \sum_i w_i$ and
+\begin{equation}
+\bar h = \frac{q \sum_i w_i^2}{\sum_i w_i} = \frac{\df(\lambda)}{\neff}, \quad
+\neff = \frac{(\sum_i w_i)^2}{\sum_i w_i^2},
+\end{equation}
+the effective sample size of \citet{kish1965}. This gives
+\begin{equation}
+\begin{aligned}
+\GCV_w(\lambda) &= \frac{\mathrm{RSS}(\lambda)}{\big(1 - \df(\lambda)/\neff\big)^2}, \\
+\lambda^\star &= \arg\min_{\lambda \in \Lambda_{\mathrm{adm}}} \GCV_w(\lambda),
+\end{aligned}
+\label{eq:gcv}
+\end{equation}
+which reduces to ordinary GCV when $w_i \equiv 1$. The assumption $q_i \approx q$ is only a heuristic, since rows
+of different weight need not have similar leverage; the property that makes $\neff$ the right choice is exact.
+Multiplying all weights by $k > 0$ gives $\bfm{W}_{k\lambda} = \bfm{W}_\lambda$, $\df(k\lambda) = \df(\lambda)$
+and $\mathrm{RSS}(k\lambda) = k\,\mathrm{RSS}(\lambda)$, and leaves $\neff$ unchanged, so $\GCV_w$ selects the same
+head for any scale of the weights. With $\sum_i w_i$ in place of $\neff$ the denominator tends to one as the
+weights grow, the criterion approaches the residual sum of squares, and GCV selects the smallest $\lambda$ on the
+grid; this is what happened with our class weights.
+
+\paragraph{Admissible set.}
+GCV is defined only for $\df < \neff$, and it is unreliable as $\df \to \neff$, which happens in the first
+tasks when there are fewer rows than random features. We restrict the search to
+\begin{equation}
+\Lambda_{\mathrm{adm}} = \{\lambda : \df(\lambda) < \rho \min(\neff, \textstyle\sum_i w_i)\},
+\end{equation}
+with $\rho = 0.9$ (note $\neff \le n_{\mathrm{rows}}$ always).
+
+\paragraph{Class weights.}
+Real images of class $c$ receive $w_i = \kappa / n_c$ and each replayed class receives total weight $\kappa$, so
+that every class contributes the same mass ($\kappa = 500$). This matters when classes are imbalanced, as in
+ImageNet-R, where class sizes range from 38 to 349 training images.
+
+\subsection{Gaussian Class Memory}
+\label{sec:memory}
+For each class we keep the mean $\muv_c$ and a rank-$r$ approximation of the covariance of $\bfm{u}$,
+\begin{equation}
+\Sig_c \approx \bfm{V}_c \bfm{\Lambda}_c \bfm{V}_c^\top + \sigma_c^2 (\bfm{I} - \bfm{V}_c \bfm{V}_c^\top),
+\end{equation}
+with $\sigma_c^2 = (\tr \Sig_c - \tr \bfm{\Lambda}_c) / (d - r_\Sigma)$ and $r_\Sigma = 64$. At each later task we draw $n_s = 1000$ pseudo-features per old class. Draws are antithetic and
+whitened in $\operatorname{span}(\bfm{V}_c)$, so the sample mean equals $\muv_c$ and the sample covariance in that
+span equals $\bfm{\Lambda}_c$ exactly. The pseudo-features enter $\bfm{G}$ through $\psiv$. For $\bfm{C}$ we
+remove the sampling noise: the pre-activation $\xi_j = \bfm{r}_j^\top \bfm{z}$ of a Gaussian $\bfm{z}$ is Gaussian
+with some mean $m_j$ and standard deviation $v_j$, hence
+\begin{equation}
+\E[\relu(\xi_j)] = m_j \Phi(m_j / v_j) + v_j \varphi(m_j / v_j),
+\end{equation}
+with $\Phi, \varphi$ the standard normal distribution and density functions.
+
+\subsection{Adaptation with Soft Projection}
+\label{sec:adapt}
+LoRA factors of rank 8 are attached to both linear layers of every MLP block of the image encoder,
+$\bfm{W}_0 + \tfrac{\alpha}{r} \bfm{B}\bfm{A}$. Task $t$ is trained with cross-entropy over the classes of
+$\mathcal{C}_t$ only, on logits $\tau\, \bfm{z}(x)^\top \bfm{t}_c$ with $\bfm{z}$ the CLIP image embedding and
+$\tau = 100$.
+
+Let $\bar{\bfm{S}} = \E_{\mathrm{old}}[\bfm{x}\bfm{x}^\top]$ be the second moment of the inputs of a layer on
+earlier tasks, accumulated from 1000 images per finished task (all tokens, plus the class token alone with equal
+weight). After every optimiser step that proposes a change $\Deltav_0$ of a factor, we replace it by
+\begin{equation}
+\Deltav = \Deltav_0 \big(\bfm{I} + \bar{\bfm{S}} / \varepsilon\big)^{-1}, \quad
+\varepsilon = c \, \tr(\bar{\bfm{S}}) / \dim(\bar{\bfm{S}}),
+\label{eq:softproj}
+\end{equation}
+with $c = 0.01$.
+
+\begin{proposition}
+\label{prop:softproj}
+$\Deltav$ in \cref{eq:softproj} is the unique minimiser of
+$\|\Deltav - \Deltav_0\|_F^2 + \varepsilon^{-1}\, \E_{\mathrm{old}} \|\Deltav \bfm{x}\|^2$.
+\end{proposition}
+\begin{proof}
+The objective equals $\|\Deltav - \Deltav_0\|_F^2 + \varepsilon^{-1} \tr(\Deltav \bar{\bfm{S}} \Deltav^\top)$,
+which is strictly convex. Setting its gradient
+$2(\Deltav - \Deltav_0) + 2 \varepsilon^{-1} \Deltav \bar{\bfm{S}}$ to zero gives the claim.
+\end{proof}
+
+Directions in which old inputs have large energy are damped by $\varepsilon / (\varepsilon + e)$; a hard
+null-space projection is the limit $\varepsilon \to 0$. Because the projection acts on the realised step, it can
+follow any optimiser, including AdamW. The optimality in \cref{prop:softproj} is per step and per factor: it
+ignores the coupling between the steps of $\bfm{A}$ and $\bfm{B}$, and it measures closeness to the proposed step
+in the Frobenius norm, not in the geometry of the optimiser. For $\bfm{A}$ the inputs are $\bfm{x}$; for $\bfm{B}$ they are
+$\tfrac{\alpha}{r} \bfm{A}\bfm{x}$, with second moment $(\alpha/r)^2 \bfm{A} \bar{\bfm{S}} \bfm{A}^\top$.
+
+\paragraph{Update shrinkage.}
+After training, the update of the task is scaled:
+$\thetav_t = \thetav_{t-1} + s\,(\hat{\thetav}_t - \thetav_{t-1})$ with $s = 0.5$ for every task, including the
+first.
+
+\subsection{Drift Compensation Selected by Leave-One-Class-Out}
+\label{sec:drift}
+After task $t$ the stored $\muv_c$ of old classes refer to $\thetav_{t-1}$. The images of $\mathcal{D}_t$ give
+pairs $(\bfm{u}_i^-, \bfm{u}_i^+)$ under the old and the new backbone. We fit an affine ridge model of the drift,
+\begin{equation}
+\begin{aligned}
+\bfm{\delta}_{\eta}(\bfm{u}) &= \bfm{D}_\eta^\top \tilde{\bfm{u}}, \\
+\bfm{D}_\eta &= \arg\min_{\bfm{D}} \sum_i \big\|\bfm{u}_i^+ - \bfm{u}_i^- - \bfm{D}^\top \tilde{\bfm{u}}_i\big\|^2 \\
+ &\qquad\qquad + \eta \|\bfm{D}\|_F^2,
+\end{aligned}
+\end{equation}
+with $\tilde{\bfm{u}} = [\bfm{u}^-; 1]$, and move every old class by the predicted drift of its mean,
+$\muv_c \leftarrow \muv_c + \bfm{\delta}_\eta(\muv_c)$, keeping $\Sig_c$.
+
+The model is fitted on the classes of the current task but applied to \emph{other} classes. In-distribution
+criteria (GCV or leave-one-sample-out on the pairs) estimate the wrong risk. We therefore select $\eta$ by the
+error on held-out classes:
+\begin{equation}
+\LOCO(\eta) = \!\sum_{k \in \mathcal{C}_t}\! \big\| \bfm{\delta}_\eta^{(-k)}(\muv_k^-) - (\muv_k^+ - \muv_k^-) \big\|^2 ,
+\label{eq:loco}
+\end{equation}
+where $\bfm{\delta}_\eta^{(-k)}$ is fitted without the pairs of class $k$. One eigendecomposition per held-out
+class gives the whole path in $\eta$. We summarise the fit by
+$R^2_{\LOCO} = 1 - \min_\eta \LOCO(\eta) / \sum_{k} \|\muv_k^+ - \muv_k^-\|^2$, the fraction of the class-mean
+drift that is predicted for held-out classes. A held-out class of the current task is still a class the new
+backbone was trained on, so LOCO is a proxy for the error on old classes, not an estimate of it.
+
+\subsection{Fusion with the Zero-Shot Expert}
+\label{sec:fusion}
+Let $\bfm{s}(x) = \bfm{W}_{\lambda^\star}^\top \psiv(x)$ be the head scores restricted to seen classes. The
+prediction is a product of experts~\citep{hinton2002poe}:
+\begin{equation}
+\begin{aligned}
+\log p(y \mid x) ={}& \log \softmax\!\big(\beta\, \bfm{s}(x)\big)_y \\
+ &+ a\, \log \softmax\!\big(\tau\, \bfm{T}^\top \bfm{z}(x)\big)_y + \mathrm{const},
+\end{aligned}
+\label{eq:poe}
+\end{equation}
+where the columns of $\bfm{T}$ are the text embeddings of the seen classes.
+The head has seen the training images, so its scores on them are optimistic. The leave-one-out scores of a ridge
+fit are available in closed form,
+\begin{equation}
+\bfm{s}_{-i} = \frac{\bfm{s}_i - h_i \bfm{y}_i}{1 - h_i},
+\end{equation}
+with $h_i$ the leverage defined in \cref{sec:head}. We choose $\beta$ and then $a$ on small grids by minimising
+the negative log-likelihood of \cref{eq:poe} with $\bfm{s}_{-i}$ on at most 6000 images of the current task. No
+image of an old task and no test image is used. We use the image embedding $\bfm{z}$ of the adapted backbone;
+since the backbone was trained on these images, the text logits are slightly optimistic, which the frozen
+embedding avoids at a cost of about $0.4$ points of final accuracy on ImageNet-R.
+
+\ifshort\else
+\begin{algorithm}[t]
+\caption{\method{}, processing of task $t$}
+\label{alg:method}
+\begin{algorithmic}[1]
+\STATE Extract $\bfm{u}_i^-$ for $x_i \in \mathcal{D}_t$ with $\thetav_{t-1}$ \hfill (if $t > 1$)
+\STATE Train LoRA on $\mathcal{D}_t$; soft-project every step (\cref{eq:softproj})
+\STATE $\thetav_t \leftarrow \thetav_{t-1} + s\,(\hat{\thetav}_t - \thetav_{t-1})$
+\STATE Extract $\bfm{u}_i^+$, $\bfm{z}_i$ with $\thetav_t$; update $\bar{\bfm{S}}$
+\STATE Fit drift model, $\eta$ by LOCO (\cref{eq:loco}); move old $\muv_c$
+\STATE Accumulate $(\bfm{G}, \bfm{C})$: real rows of $\mathcal{D}_t$ and pseudo-rows of old classes, class-balanced
+\STATE $\lambda^\star \leftarrow \arg\min \GCV_w$ (\cref{eq:gcv}); $\bfm{W} \leftarrow (\bfm{G} + \lambda^\star \bfm{I})^{-1} \bfm{C}$
+\STATE $(\beta, a) \leftarrow$ leave-one-out likelihood (\cref{sec:fusion})
+\STATE Store $(\muv_c, \bfm{V}_c, \bfm{\Lambda}_c, \sigma_c^2)$ for $c \in \mathcal{C}_t$
+\end{algorithmic}
+\end{algorithm}
+\fi
+
+\begin{table}[t]
+\setlength{\tabcolsep}{4pt}
+\caption{Parameters of \method{} and how each is set. The same values are used on every dataset.
+$^{\dagger}$Except the starred ImageNet-R row of \cref{tab:imr}, which uses $c = 0.1$.
+$^{\ddagger}$Introduced after a diagnostic on the ImageNet-R test split.}
+\label{tab:knobs}
+\centering
+\small
+\begin{tabular}{@{}ll@{}}
+\toprule
+Parameter & How it is set \\
+\midrule
+Head regularisation $\lambda$ & weighted GCV, \cref{eq:gcv} \\
+Drift regularisation $\eta$ & LOCO, \cref{eq:loco} \\
+Fusion weight $a$, temperature $\beta$ & LOO likelihood \\
+\midrule
+Update shrinkage $s = 0.5$ & tuned on CIFAR-100 \\
+Projection strength $c = 0.01$ & tuned on CIFAR-100$^{\dagger}$ \\
+Class weights, $\kappa = 500$ & fixed$^{\ddagger}$ \\
+Cov.\ rank $r_\Sigma = 64$, $n_s = 1000$ & fixed \\
+LoRA rank 8, 3 epochs, lr $10^{-3}$ & fixed \\
+$M = 10^4$, layers 8--12 & fixed \\
+$\rho = 0.9$; grids of $\lambda, \eta, \beta, a$ & fixed \\
+\bottomrule
+\end{tabular}
+\end{table}

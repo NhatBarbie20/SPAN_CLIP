@@ -1,0 +1,15 @@
+Exemplar-free class-incremental learning with a pre-trained vision-language model involves several tuning
+parameters, and there is no validation data from earlier tasks to set them. We study how far closed-form
+out-of-sample criteria computed on the current task can replace hand tuning. Our method, \method{}, adapts CLIP
+with softly projected low-rank updates and classifies with a ridge head on random-projection features, a
+per-class Gaussian memory and a zero-shot text expert. The head regularisation is chosen by a generalised
+cross-validation criterion that uses the effective sample size, which keeps the criterion invariant to the scale
+of the row weights; the drift model that moves stored class statistics is chosen by leave-one-class-out error;
+the text--visual fusion weight is chosen by a closed-form leave-one-out likelihood. With one configuration and
+OpenAI ViT-B/16 weights, \method{} reaches 85.4, 83.6 and 81.4 final accuracy on CIFAR-100 (10 tasks), ImageNet-R
+(10 tasks) and TinyImageNet (11 tasks), and 81.3 on CUB-200, which was not used during development. On the three development datasets it is
+above every baseline we re-ran on the same splits, and on par with or above the published numbers of MG-CLIP and
+DMNSP; on CUB-200 a frozen RanPAC head is 1.2 points higher. Against per-task test oracles, the selected ridge and drift parameters give away at most 0.3
+points of final accuracy, while the selected fusion weight can lose 0.4. The criteria thus set the parameters of
+moderate effect well; the two with the largest effect, the strength and scale of the backbone update, remain
+hand-set. We report this split and which components carry the gain.

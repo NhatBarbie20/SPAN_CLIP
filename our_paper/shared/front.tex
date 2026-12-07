@@ -1,0 +1,124 @@
+% ---------------------------------------------------------------- Introduction
+\section{Introduction}
+\label{sec:intro}
+
+Class-incremental learning (CIL) asks a model to learn classes that arrive in a sequence of tasks and to classify
+among all classes seen so far, without task identity at test time. We study the \emph{exemplar-free} setting, in
+which no image of an earlier task may be stored, and we build on a pre-trained vision-language model, CLIP
+ViT-B/16~\citep{radford2021clip}. Recent CLIP-based methods adapt the backbone with low-rank
+updates~\citep{hu2022lora} while protecting what earlier tasks need, either by monitoring the modality
+gap~\citep{huang2025mgclip} or by projecting updates away from the subspace used by old
+tasks~\citep{kang2025dmnsp}.
+
+Every such method has a number of knobs: the strength of a regulariser, the weight given to the zero-shot text
+classifier, the hyper-parameters of a drift-compensation step, the number of training epochs. In practice these
+are fixed per benchmark, and it is rarely stated how they were chosen. In an exemplar-free protocol there is no
+validation data from earlier tasks, so the usual hold-out route is closed, and the temptation is to tune on the
+test split of the benchmark that is then reported. \citet{cha2025hyper} show that tuning and evaluating
+continual-learning methods on the same scenario overstates what they can do: tuned on one dataset and evaluated
+on another, many methods no longer reach their published accuracy.
+
+This paper asks how far one can go when the knobs of the classifier are set by \emph{closed-form out-of-sample
+criteria computed on the current task only}. Our system, \method{}, combines four ingredients, each of which has a
+tuning parameter with such a criterion:
+\begin{itemize}
+\ifshort \item a ridge head on random-projection features whose regularisation is chosen by generalised
+cross-validation (GCV)~\citep{golub1979gcv} with the Kish effective sample size, which makes it invariant to the
+scale of the row weights (\cref{sec:head});\else \item a ridge-regression head on random-projection features, solved from sufficient statistics, whose
+regularisation is chosen by generalised cross-validation (GCV)~\citep{golub1979gcv}. With weighted rows (class
+weights and replayed pseudo-samples) we use the Kish effective sample size in the GCV denominator, which makes the
+criterion invariant to the scale of the weights; with the weight sum instead, GCV selects nearly interpolating
+heads (\cref{sec:head});\fi{}
+\item a per-class Gaussian memory whose drift under backbone updates is predicted from the current task, with the
+drift model chosen by \emph{leave-one-class-out} (LOCO) error, because old classes are unseen classes for that
+regression (\cref{sec:drift});
+\item a product-of-experts fusion with the zero-shot text classifier whose weight is chosen by the closed-form
+leave-one-out likelihood of the ridge head (\cref{sec:fusion});
+\ifshort \item a soft projection of every LoRA step, applicable after any optimiser (\cref{sec:adapt}); its strength
+and the update scale are hand-set and have the largest effect.\else \item a soft projection of every LoRA step, the minimiser of a per-step penalised objective, which can be applied
+after any optimiser step, including AdamW (\cref{sec:adapt}). Its strength and the scale of the update are not
+selected by a criterion; they are the hand-set parameters with the largest effect.\fi{}
+\end{itemize}
+
+\paragraph{Findings.}
+On CIFAR-100, ImageNet-R and TinyImageNet with the OpenAI ViT-B/16 weights, one configuration of \method{}
+improves over our re-runs and the published numbers of MG-CLIP and DMNSP on CIFAR-100 and TinyImageNet and is on
+par or better on ImageNet-R (\cref{sec:results}). On CUB-200, which we did not use during development, the same
+\ifshort configuration is $1.4$ points above BoFA but $1.2$ below frozen RanPAC~\citep{mcdonnell2023ranpac}.\else configuration is $1.4$ points of final accuracy above the strongest CLIP baseline we ran there (BoFA), but
+$1.2$ points below a frozen RanPAC head~\citep{mcdonnell2023ranpac}: on this small fine-grained dataset our frozen
+head is weaker than RanPAC's ($80.0$ against $82.6$), and adaptation does not close the gap.\fi{} Against
+per-task test oracles, the ridge and drift-model criteria lose at most $0.3$ points; the fusion criterion is
+the weakest and loses up to $0.4$ (\cref{tab:regret}). Accuracy degrades little as the task sequence gets longer: on
+CIFAR-100 the final accuracy drops by $2.5$ points from 10 to 50 tasks, against $4.4$ for our re-run of DMNSP on
+the same class order. Most of this robustness belongs to the frozen head, whose final accuracy is $82.6$ to
+$82.8$ at every length.
+
+\ifshort We also report what does \emph{not} carry the result: most of the gain on ImageNet-R comes from the text expert
+and class balancing, LOCO compensation matters only on CIFAR-100, and several influential parameters are still
+fixed by hand (\cref{tab:knobs}, \cref{sec:limits}).\else We also report what does \emph{not} carry the result. Most of the gain on ImageNet-R comes from the text expert
+and from class balancing, neither of which is new. The LOCO drift compensation adds about one point of final
+accuracy on CIFAR-100 and nothing measurable on the other two datasets once updates are shrunk. Several
+influential parameters (the update shrinkage, the rank of the class covariance, the class weight) are still fixed
+by hand; \cref{tab:knobs} lists which is which, and \cref{sec:limits} discusses the consequences.\fi{}
+
+\paragraph{Contributions.}
+(i) A GCV criterion for weighted ridge heads based on the effective sample size, with an admissibility rule that
+removes two failure modes of GCV in incremental learning.
+(ii) LOCO selection of the drift model and a closed-form leave-one-out criterion for the text--visual fusion
+weight; neither needs test data nor data of old tasks.
+(iii) An empirical study that separates the parameters these criteria can set from those they cannot: the regret
+of every criterion against fixed and per-task oracle choices, a held-out dataset, and the relation between
+unpredictable drift and forgetting.
+
+% ---------------------------------------------------------------- Related work
+\section{Related Work}
+\label{sec:related}
+
+\paragraph{CLIP-based class-incremental learning.}
+ZSCL~\citep{zheng2023zscl} and MoE-Adapters~\citep{yu2024moe} adapt CLIP while preserving zero-shot transfer.
+RAPF~\citep{huang2024rapf} adjusts representations of neighbouring classes and fuses parameters.
+MG-CLIP~\citep{huang2025mgclip} observes that fine-tuning changes the modality gap~\citep{liang2022gap}, chooses
+the number of epochs so that the mean negative image--text similarity moves by at most $10\%$ on the first task,
+and adds an image-space classifier. DMNSP~\citep{kang2025dmnsp} projects updates of both encoders onto an
+approximate null space of earlier tasks. PROOF~\citep{zhou2025proof} and the C3Box
+toolbox~\citep{sun2026c3box} define a second protocol with LAION-400M weights.
+\ifshort Concurrent preprints~\citep{segpcl2026,gr4cil2026,dulbe2026} add stored visual prototypes or one LoRA
+branch per task; we list them separately.\else Concurrent preprints report higher numbers on ImageNet-R with additional
+mechanisms~\citep{segpcl2026,gr4cil2026,dulbe2026}: stored and drift-corrected visual prototypes, or one LoRA
+branch per task with all branches run at test time; we list them separately.\fi{} Closest to our question are
+TAP~\citep{tap2026}, which combines a closed-form Gaussian discriminant with a product of experts but sets its
+fusion weight, shrinkage and template set per dataset and protocol without describing a validation split, and
+VILA~\citep{vila2026}, which selects the ridge parameter by leave-one-out cross-validation on the first task and
+then keeps it fixed. We re-select at every task, with weighted rows, and also select the drift model and the
+fusion weight.
+
+\paragraph{Analytic heads on frozen features.}
+ACIL~\citep{zhuang2022acil} and RanPAC~\citep{mcdonnell2023ranpac} solve a ridge classifier in closed form from
+accumulated Gram statistics, RanPAC after a random projection; such heads do not depend on the task order.
+VIS~\citep{hu2026vis} uses multi-layer CLIP features with a random projection. Our head belongs to this family;
+what we add is the model-selection rule.
+
+\paragraph{Feature drift compensation.}
+When the backbone changes, stored class statistics become stale. \ifshort SDC~\citep{yu2020sdc} and SSIAT~\citep{tan2024ssiat} move class means by a kernel-weighted
+average of current-sample drift, ADC~\citep{goswami2024adc} by adversarially perturbed samples;
+SLDC~\citep{sldc2025} fits a regularised linear map and DMC-OT~\citep{dmcot2025} a Gaussian optimal-transport map.
+Their regularisers are set by hand or derived from data statistics.\else SDC~\citep{yu2020sdc} moves class means by a
+kernel-weighted average of the drift of current samples, and SSIAT~\citep{tan2024ssiat} uses the same estimator;
+ADC~\citep{goswami2024adc} instead perturbs current samples adversarially towards each old class mean and uses their
+mean drift. SLDC~\citep{sldc2025} fits a regularised linear (or weakly non-linear) map and DMC-OT~\citep{dmcot2025}
+computes a closed-form Gaussian optimal-transport map; both then transform class means and covariances. SDC, ADC
+and SLDC set the hyper-parameters of the drift model by hand; SSIAT and DMC-OT derive their only regularisers
+(kernel width, covariance shrinkage) from data statistics.\fi{} None of them selects the regularisation of the drift
+model by a criterion of extrapolation to unseen classes, which is what we do with leave-one-class-out error.
+
+\paragraph{Protecting old tasks during adaptation.}
+InfLoRA~\citep{liang2024inflora} constrains LoRA updates to a subspace with a hard projection, and
+KeepLoRA~\citep{luo2026keeplora} initialises LoRA from the gradient projected away from earlier tasks' dominant
+directions, then trains only one factor. The operator $\varepsilon(\bar{\bfm{S}} + \varepsilon\bfm{I})^{-1}$ of
+our soft projection is the projector of OWM~\citep{zeng2019owm}, and Adam-NSCL~\citep{wang2021adamnscl} already
+projects the update of Adam, rather than its gradient, onto an approximate null space. Our projection is a soft
+version of the latter applied to the LoRA factors of CLIP; the projector itself is not new.
+
+\paragraph{Model selection without a validation set.}
+GCV~\citep{golub1979gcv} and the leave-one-out identity for linear smoothers~\citep{allen1974press} are classical;
+the effective sample size is due to \citet{kish1965}. We use them where incremental learning has no held-out data.

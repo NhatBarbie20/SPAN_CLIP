@@ -1,0 +1,53 @@
+% SPAN-CLIP, ICML version.
+% NOTE: the ICML 2027 style file had not been released when this draft was written (03 Dec 2026), so this uses
+% the ICML 2026 kit (icml2026.sty / icml2026.bst). When icml2027.sty is out: copy it into this folder and change
+% the \usepackage{icml2026} line and the \bibliographystyle line.
+\documentclass{article}
+\usepackage{microtype}
+\usepackage{graphicx}
+\usepackage{booktabs}
+\usepackage{hyperref}
+\newcommand{\theHalgorithm}{\arabic{algorithm}}
+\usepackage{icml2026}
+\usepackage{amsmath,amssymb,mathtools,amsthm}
+\usepackage{xcolor}
+\usepackage{tikz}
+\usetikzlibrary{positioning,arrows.meta,fit,backgrounds,calc}
+\usepackage[capitalize,noabbrev]{cleveref}
+\theoremstyle{plain}
+\newtheorem{proposition}{Proposition}
+\newif\ifshort \shortfalse
+\input{../shared/macros}
+
+\icmltitlerunning{Closed-Form Model Selection for Exemplar-Free Class-Incremental Learning with CLIP}
+
+\begin{document}
+\twocolumn[
+  \icmltitle{Closed-Form Model Selection for Exemplar-Free \\ Class-Incremental Learning with CLIP}
+  \begin{icmlauthorlist}
+    \icmlauthor{Anonymous Author(s)}{anon}
+  \end{icmlauthorlist}
+  \icmlaffiliation{anon}{Anonymous Institution}
+  \icmlcorrespondingauthor{Anonymous Author}{anon@example.com}
+  \icmlkeywords{continual learning, class-incremental learning, CLIP, model selection}
+  \vskip 0.3in
+]
+\printAffiliationsAndNotice{}
+
+\begin{abstract}
+\input{../shared/abstract}
+\end{abstract}
+
+\input{../shared/front}
+\input{../shared/method}
+\input{../shared/experiments}
+\input{../shared/back}
+
+\bibliography{../shared/refs}
+\bibliographystyle{icml2026}
+
+\newpage
+\appendix
+\onecolumn
+\input{../shared/appendix}
+\end{document}

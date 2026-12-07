@@ -1,0 +1,8 @@
+% ---------------------------------------------------------------- Conclusion
+\section{Conclusion}
+\label{sec:conclusion}
+\ifshort\else In \method{}, the head regularisation, the drift model and the text--visual fusion weight of an exemplar-free
+CLIP learner are chosen by closed-form criteria on the current task. \fi{}One configuration leads on CIFAR-100 and
+TinyImageNet and is on par or better on ImageNet-R; on the held-out CUB-200 it is above the CLIP baselines we ran
+but below a frozen RanPAC head. \ifshort Its two most influential parameters are hand-set.\else The projection strength and update
+scale, the two most influential parameters, are still set by hand.\fi{}

@@ -1,0 +1,7 @@
+% Tổng quan phương pháp SPAN-CLIP cho một tác vụ t (sử dụng ảnh sơ đồ chuẩn hoá).
+\begin{figure*}[t]
+\centering
+\includegraphics[width=0.84\textwidth]{fig_pipeline.jpg}
+\caption{Tổng quan pipeline của \method{} tại một tác vụ $t$. (1) Bộ mã hoá ảnh CLIP ViT-B/16 được thích nghi bằng LoRA trên các khối MLP với phép chiếu mềm từng bước và co cập nhật ($s = 0.5$). (2) Mô hình bù trôi affine chọn bằng sai số bỏ-một-lớp (LOCO) dịch chuyển trung bình các lớp cũ và giữ nguyên hiệp phương sai. (3) Giả-đặc trưng khớp moment từ bộ nhớ Gauss hạng 64 của lớp cũ được kết hợp với đặc trưng tác vụ hiện tại đã cân bằng lớp ($\kappa = 500$). (4) Head ridge có trọng số dạng đóng ($\lambda$ chọn bằng $\GCV_w$ theo $\neff$) được ghép tích chuyên gia với bộ mã hoá văn bản CLIP đóng băng ($(\beta, a)$ chọn bằng LOO NLL dạng đóng), không dùng ảnh cũ và không dùng tập kiểm thử.}
+\label{fig:pipeline}
+\end{figure*}

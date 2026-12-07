@@ -1,0 +1,108 @@
+% ---------------------------------------------------------------- Appendix (long version only)
+\section{Additional Details}
+\label{app:details}
+
+\paragraph{Grids.}
+$\lambda$: 41 values, logarithmically spaced in $[10^{-3}, 10^{7}]$. $\eta$: 17 values in $[10^{-3}, 10^{5}]$.
+$\beta \in \{0.3, 1, 3, 10, 30, 100\}$. $a \in \{0, 0.125, 0.25, 0.5, 1, 2, 4, 8\}$.
+
+\paragraph{Stable evaluation of the residual sum of squares.}
+When there are fewer rows than random features, the expression for $\mathrm{RSS}(\lambda)$ in \cref{sec:head}
+suffers from cancellation. We use the equivalent form
+\begin{equation}
+\mathrm{RSS}(\lambda) = \Big(\sum_i w_i \|\bfm{y}_i\|^2 - \sum_{k: e_k > 0} \frac{\|\tilde{\bfm{c}}_k\|^2}{e_k}\Big)
+ + \sum_{k: e_k > 0} \|\tilde{\bfm{c}}_k\|^2 \frac{\lambda^2}{e_k (e_k + \lambda)^2},
+\end{equation}
+in which every term is non-negative. It follows from
+$1/e - (e + 2\lambda)/(e + \lambda)^2 = \lambda^2 / (e (e + \lambda)^2)$.
+
+\paragraph{Leave-one-class-out path.}
+Let $\bfm{X}$ stack the rows $\tilde{\bfm{u}}_i^\top$ and $\bfm{Y}$ the drifts, and let $\bfm{X}_k, \bfm{Y}_k$ be
+the rows of class $k$. With the eigendecomposition
+$\bfm{X}^\top \bfm{X} - \bfm{X}_k^\top \bfm{X}_k = \bfm{V}_k \operatorname{diag}(e^{(k)}) \bfm{V}_k^\top$, the
+held-out prediction for every $\eta$ is
+\begin{equation}
+\bar{\bfm{x}}_k^\top \bfm{V}_k \operatorname{diag}\!\big(1/(e^{(k)} + \eta)\big) \bfm{V}_k^\top
+\big(\bfm{X}^\top \bfm{Y} - \bfm{X}_k^\top \bfm{Y}_k\big),
+\end{equation}
+where $\bar{\bfm{x}}_k$ is the mean row of class $k$.
+
+\section{Variants That Did Not Help}
+\label{app:negative}
+All runs in this section use the configuration of \method{} with one change and one class order. Run-to-run
+variation of identical configurations is $0.2$ to $0.4$ points of Last on ImageNet-R. \Cref{tab:negative}
+summarises the results.
+
+\paragraph{Selecting the shrinkage $s$ by simulated forgetting.}
+At each task, half of the current classes act as pseudo-old classes. Their statistics are taken under the previous
+parameters and shifted by a LOCO model fitted on the other half. For each $s \in \{0, 0.25, 0.5, 0.75, 1\}$ the
+head is solved and scored on held-out training images of the pseudo-old classes, and the smallest $s$ within one
+standard error of the best is chosen. The differences between values of $s$ were 1 to 3 held-out images, below
+one standard error. The rule therefore chose $s = 0$ at almost every task (all nine on ImageNet-R; 36 of 49 on
+CIFAR-100 with 50 tasks), which switches adaptation off after the first task.
+
+\paragraph{Frozen down-projection from projected gradients.}
+At each task a new LoRA branch is added. Its down-projection $\bfm{A}$ maximises the captured gradient energy
+$\tr(\bfm{A}\bfm{G}^\top\bfm{G}\bfm{A}^\top)$ subject to $\bfm{A}(\bfm{I} + \bar{\bfm{S}}/\varepsilon)\bfm{A}^\top = \bfm{I}$,
+i.e.\ $\bfm{A} = \bfm{V}_r^\top (\bfm{I} + \bar{\bfm{S}}/\varepsilon)^{-1/2}$. Here $\bfm{G}$ is the gradient of the
+loss with respect to the layer weight on the new task. $\bfm{A}$ is kept fixed, only $\bfm{B}$ is trained,
+and the step projection of \cref{sec:adapt} is not applied. The constraint only rescales $\bfm{A}$ along old
+directions, and AdamW normalises the gradient of $\bfm{B}$ per coordinate, so the rescaling is largely undone. Drift
+grew by a factor of 2 to 6 and the $R^2$ of the LOCO model fell from about $0.85$ to about $0.4$. On CIFAR-100,
+compensation then hurt ($-6.2$ Last against no compensation). This supports projecting the realised step rather
+than constraining the parametrisation.
+
+\paragraph{Richer text on ImageNet-R.}
+Averaging 80 prompt templates with three class descriptions per class written once by a language model raised Last
+by $0.4$ and $0.5$ on the frozen backbone (10 and 20 tasks). On the adapted backbone, the gain from the text
+expert within the same run changed by $+0.2$ and $0.0$ points of Last. Anchoring the ridge head to the text
+classifier, with the anchor strength chosen by closed-form leave-one-out likelihood, added $0.1$ and $0.2$.
+
+\begin{table}[h]
+\caption{Variants that did not help, Avg / Last (\%), one class order. R: ImageNet-R, C: CIFAR-100,
+T: TinyImageNet (Inc\,10).}
+\label{tab:negative}
+\centering
+\small
+\setlength{\tabcolsep}{3pt}
+\begin{tabular}{@{}llcc@{}}
+\toprule
+Variant & Setting & \method{} & Variant \\
+\midrule
+$s$ by simulated forgetting & R, 10 tasks & 87.52 / 83.67 & 87.29 / 83.12 \\
+ & C, 10 tasks & 90.37 / 85.55 & 90.11 / 84.80 \\
+ & C, 50 tasks & 89.16 / 83.09 & 88.65 / 81.86 \\
+ & T & 84.86 / 81.50 & 84.42 / 81.08 \\
+\midrule
+Frozen $\bfm{A}$ from gradients & R, 10 tasks & 87.52 / 83.67 & 87.03 / 82.65 \\
+ & C, 10 tasks & 90.37 / 85.55 & 86.77 / 78.76 \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\section{Second Protocol (LAION-400M Weights)}
+\label{app:laion}
+\Cref{tab:laion} gives preliminary results under the protocol of the C3Box toolbox~\citep{sun2026c3box}
+(LAION-400M weights, class order from seed 1993), obtained with an earlier configuration without text expert and
+without class weights. The adapted model is below the frozen head in these runs; on CUB-200 (B0) it reached
+$73.83$ Last against $79.94$ for the frozen head.
+\todo{re-run with the final configuration.}
+
+\begin{table}[h]
+\caption{LAION-400M protocol, Avg / Last (\%), one class order. Baseline numbers from the cited papers.}
+\label{tab:laion}
+\centering
+\small
+\begin{tabular}{@{}lcccc@{}}
+\toprule
+Method & ImageNet-R & CUB & Aircraft & Cars \\
+\midrule
+BOFA\pap~\citep{li2026bofa} & 85.39 / 79.73 & 87.03 / 80.75 & 69.94 / 59.67 & 94.45 / 90.45 \\
+AREA\pap~\citep{xie2026area} & 86.36 / 81.15 & -- & -- & -- \\
+TAP\unv~\citep{tap2026} & 88.06 / 83.05 & 88.36 / 82.76 & -- & -- \\
+\midrule
+Frozen (ours) & 82.89 / 75.42 & 86.44 / 79.94 & 73.19 / 64.96 & 93.83 / 90.01 \\
+Adapted (ours) & 80.66 / 74.58 & -- & -- & -- \\
+\bottomrule
+\end{tabular}
+\end{table}

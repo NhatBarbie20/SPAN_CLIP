@@ -1,0 +1,44 @@
+% ---------------------------------------------------------------- Giới thiệu
+\section{Giới thiệu}
+\label{sec:intro}
+
+Học tăng dần theo lớp (Class-Incremental Learning -- CIL) yêu cầu mô hình học tuần tự các tập lớp mới qua từng tác vụ (task) và phân loại trên toàn bộ các lớp đã gặp mà không biết định danh tác vụ khi suy luận. Chúng tôi xét thiết lập \emph{không lưu mẫu} (exemplar-free), trong đó không được giữ lại bất kỳ ảnh nào của các tác vụ trước, trên nền mô hình tiền huấn luyện CLIP ViT-B/16~\citep{radford2021clip}. Các phương pháp dựa trên CLIP gần đây thích nghi backbone bằng cập nhật hạng thấp LoRA~\citep{hu2022lora} đồng thời bảo vệ tri thức cũ thông qua giám sát khoảng cách đa phương thức (modality gap)~\citep{huang2025mgclip} hoặc chiếu cập nhật vào không gian rỗng (null space) của tác vụ cũ~\citep{kang2025dmnsp}.
+
+Mọi phương pháp như vậy đều chứa nhiều siêu tham số: cường độ chính quy hoá, trọng số cho bộ phân loại văn bản zero-shot, siêu tham số của bước bù trôi đặc trưng (drift compensation), hay số epoch huấn luyện. Trong thực tế, các giá trị này thường được cố định riêng cho từng bộ dữ liệu mà hiếm khi nêu rõ cách chọn. Trong giao thức không lưu mẫu, dữ liệu kiểm định của các tác vụ cũ không tồn tại nên cách chia tập validation thông thường không khả thi, dễ dẫn đến nguy cơ tinh chỉnh trực tiếp trên tập kiểm thử (test). \citet{cha2025hyper} chỉ ra rằng chỉnh và đánh giá phương pháp học liên tục trên cùng một kịch bản làm phóng đại năng lực thực của chúng: khi chỉnh trên một bộ dữ liệu rồi đánh giá trên bộ khác, nhiều phương pháp không còn đạt độ chính xác đã công bố.
+
+Bài báo này đặt câu hỏi: ta có thể đi xa tới đâu khi các siêu tham số của bộ phân loại được chọn bằng \emph{các tiêu chí ngoài mẫu dạng đóng, chỉ tính trên dữ liệu huấn luyện của tác vụ hiện tại}? Hệ thống của chúng tôi, \method{}, kết hợp bốn thành phần:
+\begin{itemize}
+\item \textbf{Head ridge trên đặc trưng chiếu ngẫu nhiên nhiều tầng}, giải từ thống kê đủ, chọn $\lambda$ bằng kiểm định chéo tổng quát (GCV)~\citep{golub1979gcv}. Khi các dòng có trọng số không đều, ta dùng cỡ mẫu hiệu dụng Kish ở mẫu số GCV để bất biến theo thang trọng số; dùng tổng trọng số sẽ làm GCV chọn head gần nội suy (\cref{sec:head}).
+\item \textbf{Bộ nhớ Gauss theo lớp có bù trôi đặc trưng} khớp trên tác vụ hiện tại, chọn $\eta$ bằng sai số \emph{bỏ-một-lớp} (LOCO), phản ánh đúng bài toán ngoại suy sang lớp chưa thấy (\cref{sec:drift}).
+\item \textbf{Ghép tích chuyên gia (PoE)} với bộ phân loại văn bản zero-shot, chọn $(\beta, a)$ bằng hàm hợp lý bỏ-một-mẫu (LOO) dạng đóng của head ridge (\cref{sec:fusion}).
+\item \textbf{Phép chiếu mềm sau mỗi bước LoRA}, là nghiệm cực tiểu duy nhất của một mục tiêu phạt theo từng bước, hợp lệ sau mọi bộ tối ưu kể cả AdamW (\cref{sec:adapt}). Độ mạnh chiếu $c$ và hệ số co $s$ vẫn đặt thủ công và là hai tham số có tác động lớn nhất.
+\end{itemize}
+
+\paragraph{Phát hiện chính.}
+Trên CIFAR-100, ImageNet-R và TinyImageNet với trọng số OpenAI ViT-B/16, một cấu hình thống nhất duy nhất của \method{} vượt kết quả công bố và kết quả chạy lại của MG-CLIP và DMNSP trên CIFAR-100 và TinyImageNet, đồng thời ngang bằng hoặc tốt hơn trên ImageNet-R (\cref{sec:results}). Độ chính xác giảm rất ít khi chuỗi tác vụ dài ra: trên CIFAR-100, độ chính xác cuối (Last) chỉ giảm $2.5$ điểm từ 10 lên 50 tác vụ, so với mức giảm $4.4$ điểm của DMNSP chạy lại trên cùng thứ tự lớp; phần lớn độ bền này bắt nguồn từ head đóng băng (đạt $82.6$--$82.8$ Last ở mọi độ dài chuỗi).
+
+Chúng tôi cũng chỉ rõ những thành phần nào thực sự tạo nên điểm số. Trên ImageNet-R, phần lớn mức tăng đến từ chuyên gia văn bản và cân bằng lớp; bù trôi LOCO đóng góp khoảng $1$ điểm Last trên CIFAR-100 nhưng gần như không đáng kể trên hai bộ còn lại khi đã co cập nhật. Một số tham số quan trọng ($s$, $c$, hạng hiệp phương sai $r_\Sigma$, trọng số lớp $\kappa$) vẫn đặt thủ công (\cref{tab:knobs}, \cref{sec:limits}).
+
+\paragraph{Đóng góp.}
+(i) Tiêu chí $\GCV_w$ cho head ridge có trọng số dựa trên cỡ mẫu hiệu dụng $\neff$ kèm tập chấp nhận được $\Lambda_{\mathrm{adm}}$, loại bỏ hai dạng suy biến của GCV trong học tăng dần.
+(ii) Cơ chế chọn mô hình bù trôi bằng LOCO và tiêu chí LOO dạng đóng cho trọng số ghép văn bản--thị giác, hoàn toàn không dùng dữ liệu cũ hay tập kiểm thử.
+(iii) Khảo sát thực nghiệm phân tách tham số chọn được bằng tiêu chí đóng với tham số thủ công: regret của từng tiêu chí so với giá trị cố định tốt nhất và oracle theo tác vụ (\cref{tab:regret}), một bộ dữ liệu held-out, và mối liên hệ giữa phần trôi không đoán được với hiện tượng quên (\cref{fig:udrift}).
+
+% ---------------------------------------------------------------- Công trình liên quan
+\section{Công trình liên quan}
+\label{sec:related}
+
+\paragraph{Học tăng dần theo lớp với CLIP.}
+ZSCL~\citep{zheng2023zscl} và MoE-Adapters~\citep{yu2024moe} thích nghi CLIP trong khi duy trì khả năng zero-shot. RAPF~\citep{huang2024rapf} điều chỉnh biểu diễn các lớp lân cận và hợp nhất tham số. MG-CLIP~\citep{huang2025mgclip} theo dõi sự biến đổi khoảng cách đa phương thức~\citep{liang2022gap} để chọn số epoch sao cho độ tương đồng ảnh--văn bản âm đổi không quá $10\%$ ở tác vụ đầu, kết hợp bộ phân loại không gian ảnh. DMNSP~\citep{kang2025dmnsp} chiếu cập nhật của cả hai bộ mã hoá vào không gian rỗng xấp xỉ của các tác vụ trước. PROOF~\citep{zhou2025proof} và C3Box~\citep{sun2026c3box} thiết lập giao thức thứ hai dùng trọng số LAION-400M. Một số công trình đồng thời năm 2026 đạt điểm cao hơn trên ImageNet-R nhờ bổ sung cơ chế lưu prototype thị giác có bù trôi hoặc gắn một nhánh LoRA riêng cho từng tác vụ rồi chạy cả $T$ nhánh khi suy luận~\citep{segpcl2026,gr4cil2026,dulbe2026}; chúng tôi tách riêng nhóm này khi so sánh. Gần nhất với câu hỏi của ta là TAP~\citep{tap2026} (ghép bộ phân biệt Gauss dạng đóng với PoE nhưng tinh chỉnh trọng số ghép, hệ số co và tập prompt riêng theo từng bộ dữ liệu) và VILA~\citep{vila2026} (chọn hệ số ridge bằng LOO ở tác vụ đầu rồi giữ cố định). Khác với đó, \method{} chọn lại $\lambda$ ở mọi tác vụ với các dòng có trọng số, đồng thời chọn cả mô hình bù trôi và trọng số ghép.
+
+\paragraph{Head giải tích trên đặc trưng đóng băng.}
+ACIL~\citep{zhuang2022acil} và RanPAC~\citep{mcdonnell2023ranpac} giải bộ phân loại ridge dạng đóng từ ma trận Gram cộng dồn (RanPAC sau phép chiếu ngẫu nhiên), nhờ vậy không phụ thuộc thứ tự tác vụ. VIS~\citep{hu2026vis} khai thác đặc trưng CLIP nhiều tầng cùng phép chiếu ngẫu nhiên. Head của ta thuộc họ này và bổ sung quy tắc chọn siêu tham số dạng đóng khi các dòng mang trọng số khác nhau.
+
+\paragraph{Bù trôi đặc trưng (Feature drift compensation).}
+Khi backbone thay đổi, thống kê lưu cho lớp cũ trở nên lỗi thời. SDC~\citep{yu2020sdc} và SSIAT~\citep{tan2024ssiat} dịch chuyển trung bình lớp cũ theo trung bình có trọng số hạt nhân của độ trôi mẫu hiện tại; ADC~\citep{goswami2024adc} tạo nhiễu đối kháng đẩy mẫu hiện tại về phía tâm lớp cũ để ước lượng độ trôi. SLDC~\citep{sldc2025} khớp ánh xạ tuyến tính chính quy hoá còn DMC-OT~\citep{dmcot2025} tính ánh xạ vận chuyển tối ưu Gauss dạng đóng cho cả trung bình và hiệp phương sai. Chưa công trình nào trong nhóm này chọn hệ số chính quy hoá của mô hình bù trôi theo tiêu chí ngoại suy sang lớp chưa thấy như LOCO của chúng tôi.
+
+\paragraph{Bảo vệ tác vụ cũ khi thích nghi.}
+InfLoRA~\citep{liang2024inflora} ràng buộc cập nhật LoRA vào không gian con bằng phép chiếu cứng; KeepLoRA~\citep{luo2026keeplora} khởi tạo LoRA từ gradient đã chiếu và chỉ huấn luyện một nhân tử. Toán tử $\varepsilon(\bar{\bfm{S}} + \varepsilon\bfm{I})^{-1}$ của phép chiếu mềm trùng với bộ chiếu OWM~\citep{zeng2019owm}, và Adam-NSCL~\citep{wang2021adamnscl} đã chiếu trực tiếp bước cập nhật của Adam thay vì gradient vào không gian rỗng xấp xỉ. Phép chiếu của chúng tôi là phiên bản mềm của ý tưởng sau áp dụng lên hai nhân tử LoRA của CLIP.
+
+\paragraph{Chọn mô hình không cần tập kiểm định.}
+GCV~\citep{golub1979gcv}, đẳng thức bỏ-một-mẫu cho bộ làm trơn tuyến tính~\citep{allen1974press} và cỡ mẫu hiệu dụng~\citep{kish1965} là các kết quả kinh điển; chúng tôi đưa chúng vào đúng những điểm mà học tăng dần không có dữ liệu held-out.

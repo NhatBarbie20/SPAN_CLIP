@@ -1,0 +1,14 @@
+Exemplar-free class-incremental learning with a pre-trained vision-language model involves several tuning
+parameters, and there is no validation data from earlier tasks to set them. We study how far closed-form
+out-of-sample criteria computed on the current task can replace hand tuning. Our method, \method{}, adapts CLIP
+with softly projected low-rank updates and classifies with a ridge head on random-projection features, a
+per-class Gaussian memory and a zero-shot text expert. The head regularisation is chosen by a generalised
+cross-validation criterion that uses the effective sample size, which keeps the criterion invariant to the scale
+of the row weights; the drift model that moves stored class statistics is chosen by leave-one-class-out error;
+the text--visual fusion weight is chosen by a closed-form leave-one-out likelihood. With one configuration and
+OpenAI ViT-B/16 weights, \method{} reaches 85.6, 83.6 and 81.5 final accuracy on CIFAR-100 (10 tasks), ImageNet-R
+(10 tasks) and TinyImageNet (11 tasks), above MG-CLIP and DMNSP on CIFAR-100 and TinyImageNet and on par with
+them or above on ImageNet-R; on CIFAR-100 it loses 2.5 points from 10 to 50 tasks, mostly because the frozen head
+does not degrade. The criteria select parameters with small effect; the parameters with the largest effect, the
+strength and scale of the backbone update, remain hand-set. We report this split, which components carry the
+gain, and a first-task stopping rule that proved unstable and was removed.

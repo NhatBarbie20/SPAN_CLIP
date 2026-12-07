@@ -1,0 +1,307 @@
+% Entries marked "VERIFY" in the note field have author lists / venues that were NOT checked against the original
+% source. Remove the note once checked. Entries without a note were checked against the PDF in ../papers or are
+% standard references.
+
+@inproceedings{radford2021clip,
+  title={Learning Transferable Visual Models From Natural Language Supervision},
+  author={Radford, Alec and Kim, Jong Wook and Hallacy, Chris and Ramesh, Aditya and Goh, Gabriel and Agarwal, Sandhini and Sastry, Girish and Askell, Amanda and Mishkin, Pamela and Clark, Jack and Krueger, Gretchen and Sutskever, Ilya},
+  booktitle={International Conference on Machine Learning},
+  year={2021}
+}
+
+@inproceedings{hu2022lora,
+  title={{LoRA}: Low-Rank Adaptation of Large Language Models},
+  author={Hu, Edward J. and Shen, Yelong and Wallis, Phillip and Allen-Zhu, Zeyuan and Li, Yuanzhi and Wang, Shean and Wang, Lu and Chen, Weizhu},
+  booktitle={International Conference on Learning Representations},
+  year={2022}
+}
+
+@inproceedings{huang2025mgclip,
+  title={Mind the Gap: Preserving and Compensating for the Modality Gap in {CLIP}-Based Continual Learning},
+  author={Huang, Linlan and Cao, Xusheng and Lu, Haori and Meng, Yifan and Yang, Fei and Liu, Xialei},
+  booktitle={IEEE/CVF International Conference on Computer Vision},
+  year={2025}
+}
+
+@inproceedings{kang2025dmnsp,
+  title={Dynamic Multi-Layer Null Space Projection for Vision-Language Continual Learning},
+  author={Kang, Borui and Wang, Lei and Wu, Zhiping and Feng, Tao and Li, Yawen and Gao, Yang and Li, Wenbin},
+  booktitle={IEEE/CVF International Conference on Computer Vision},
+  year={2025}
+}
+
+@inproceedings{huang2024rapf,
+  title={Class-Incremental Learning with {CLIP}: Adaptive Representation Adjustment and Parameter Fusion},
+  author={Huang, Linlan and Cao, Xusheng and Lu, Haori and Liu, Xialei},
+  booktitle={European Conference on Computer Vision},
+  year={2024}
+}
+
+@inproceedings{zheng2023zscl,
+  title={Preventing Zero-Shot Transfer Degradation in Continual Learning of Vision-Language Models},
+  author={Zheng, Zangwei and Ma, Mingyuan and Wang, Kai and Qin, Ziheng and Yue, Xiangyu and You, Yang},
+  booktitle={IEEE/CVF International Conference on Computer Vision},
+  year={2023},
+  note={VERIFY author list}
+}
+
+@inproceedings{yu2024moe,
+  title={Boosting Continual Learning of Vision-Language Models via Mixture-of-Experts Adapters},
+  author={Yu, Jiazuo and Zhuge, Yunzhi and Zhang, Lu and Hu, Ping and Wang, Dong and Lu, Huchuan and He, You},
+  booktitle={IEEE/CVF Conference on Computer Vision and Pattern Recognition},
+  year={2024},
+  note={VERIFY author list}
+}
+
+@inproceedings{mcdonnell2023ranpac,
+  title={{RanPAC}: Random Projections and Pre-trained Models for Continual Learning},
+  author={McDonnell, Mark D. and Gong, Dong and Parvaneh, Amin and Abbasnejad, Ehsan and van den Hengel, Anton},
+  booktitle={Advances in Neural Information Processing Systems},
+  year={2023}
+}
+
+@inproceedings{zhuang2022acil,
+  title={{ACIL}: Analytic Class-Incremental Learning with Absolute Memorization and Privacy Protection},
+  author={Zhuang, Huiping and Weng, Zhenyu and Wei, Hongxin and Xie, Renchunzi and Toh, Kar-Ann and Lin, Zhiping},
+  booktitle={Advances in Neural Information Processing Systems},
+  year={2022},
+  note={VERIFY author list}
+}
+
+@inproceedings{goswami2023fecam,
+  title={{FeCAM}: Exploiting the Heterogeneity of Class Distributions in Exemplar-Free Continual Learning},
+  author={Goswami, Dipam and Liu, Yuyang and Twardowski, Bart{\l}omiej and van de Weijer, Joost},
+  booktitle={Advances in Neural Information Processing Systems},
+  year={2023}
+}
+
+@inproceedings{zhang2023slca,
+  title={{SLCA}: Slow Learner with Classifier Alignment for Continual Learning on a Pre-trained Model},
+  author={Zhang, Gengwei and Wang, Liyuan and Kang, Guoliang and Chen, Ling and Wei, Yunchao},
+  booktitle={IEEE/CVF International Conference on Computer Vision},
+  year={2023},
+  note={VERIFY author list}
+}
+
+@inproceedings{yu2020sdc,
+  title={Semantic Drift Compensation for Class-Incremental Learning},
+  author={Yu, Lu and Twardowski, Bart{\l}omiej and Liu, Xialei and Herranz, Luis and Wang, Kai and Cheng, Yongmei and Jui, Shangling and van de Weijer, Joost},
+  booktitle={IEEE/CVF Conference on Computer Vision and Pattern Recognition},
+  year={2020},
+  note={VERIFY author list}
+}
+
+@inproceedings{goswami2024adc,
+  title={Resurrecting Old Classes with New Data for Exemplar-Free Continual Learning},
+  author={Goswami, Dipam and Soutif-Cormerais, Albin and Liu, Yuyang and Kamath, Sandesh and Twardowski, Bart{\l}omiej and van de Weijer, Joost},
+  booktitle={IEEE/CVF Conference on Computer Vision and Pattern Recognition},
+  year={2024},
+  note={VERIFY author list}
+}
+
+@inproceedings{tan2024ssiat,
+  title={Semantically-Shifted Incremental Adapter-Tuning is A Continual {ViTransformer}},
+  author={Tan, Yuwen and Zhou, Qinhao and Xiang, Xiang and Wang, Ke and Wu, Yuchuan and Li, Yongbin},
+  booktitle={IEEE/CVF Conference on Computer Vision and Pattern Recognition},
+  year={2024},
+  note={VERIFY author list}
+}
+
+@article{sldc2025,
+  title={{SLDC}: sequential learning with drift compensation (exact title to be checked)},
+  author={{SLDC authors}},
+  journal={arXiv preprint arXiv:2511.09926},
+  year={2025},
+  note={VERIFY title, authors, venue}
+}
+
+@article{dmcot2025,
+  title={{DMC-OT}: distribution-level drift compensation with optimal transport (exact title to be checked)},
+  author={{DMC-OT authors}},
+  journal={arXiv preprint arXiv:2511.10974},
+  year={2025},
+  note={VERIFY title, authors, venue}
+}
+
+@inproceedings{liang2024inflora,
+  title={{InfLoRA}: Interference-Free Low-Rank Adaptation for Continual Learning},
+  author={Liang, Yan-Shuo and Li, Wu-Jun},
+  booktitle={IEEE/CVF Conference on Computer Vision and Pattern Recognition},
+  year={2024}
+}
+
+@inproceedings{luo2026keeplora,
+  title={{KeepLoRA}: Continual Learning with Residual Gradient Adaptation},
+  author={Luo, Mao-Lin and Zhou, Zi-Hao and Zhang, Yi-Lin and Wan, Yuanyu and Zhang, Min-Ling and Wei, Tong},
+  booktitle={International Conference on Learning Representations},
+  year={2026}
+}
+
+@inproceedings{liang2022gap,
+  title={Mind the Gap: Understanding the Modality Gap in Multi-modal Contrastive Representation Learning},
+  author={Liang, Weixin and Zhang, Yuhui and Kwon, Yongchan and Yeung, Serena and Zou, James},
+  booktitle={Advances in Neural Information Processing Systems},
+  year={2022}
+}
+
+@article{zhou2025proof,
+  title={Learning without Forgetting for Vision-Language Models},
+  author={Zhou, Da-Wei and Zhang, Yuanhan and Wang, Yan and Ning, Jingyi and Ye, Han-Jia and Zhan, De-Chuan and Liu, Ziwei},
+  journal={IEEE Transactions on Pattern Analysis and Machine Intelligence},
+  year={2025},
+  note={VERIFY author list}
+}
+
+@article{hu2026vis,
+  title={Visual Branch is What You Need for {CLIP}-Based Class-Incremental Learning},
+  author={Hu, Tao and Xie, Zhen-Hao and Guo, Jingcai and Zhan, De-Chuan and Zhou, Da-Wei},
+  journal={arXiv preprint arXiv:2609.37888},
+  year={2026}
+}
+
+@article{sun2026c3box,
+  title={{C3Box}: A {CLIP}-based Class-Incremental Learning Toolbox},
+  author={Sun, Hao and Zhou, Da-Wei},
+  journal={arXiv preprint},
+  year={2026}
+}
+
+@inproceedings{li2026bofa,
+  title={{BOFA}: Bridge-Layer Orthogonal Low-Rank Fusion for {CLIP}-Based Class-Incremental Learning},
+  author={Li, Lan and Hu, Tao and Zhou, Da-Wei and Yang, Jia-Qi and Ye, Han-Jia and Zhan, De-Chuan},
+  booktitle={AAAI Conference on Artificial Intelligence},
+  year={2026}
+}
+
+@inproceedings{xie2026area,
+  title={{AREA}: Attribute Extraction and Aggregation for {CLIP}-Based Class-Incremental Learning},
+  author={Xie, Zhen-Hao and Shi, Yu-Cheng and Zhou, Da-Wei},
+  booktitle={International Conference on Machine Learning},
+  year={2026}
+}
+
+@article{sun2026pace,
+  title={{[CLS]} and {[EOS]} Tokens are not Enough for {CLIP}-based Class-Incremental Learning},
+  author={Sun, Hao and Hu, Tao and Kai, Shixiong and Xu, Siyuan and Zhao, Wenqian and Yuan, Mingxuan and Zhou, Da-Wei},
+  journal={arXiv preprint arXiv:2611.21440},
+  year={2026}
+}
+
+@article{tap2026,
+  title={{TAP}: Tapping the Discriminative Potential of Frozen Representations for Class-Incremental Learning},
+  author={Wang, Zihao and Zhan, Yu-Wei and Liu, Xiao-Qian and Chen, Zhen-Duo and Liu, Weitong and Luo, Xin and Xu, Xin-Shun},
+  journal={arXiv preprint arXiv:2611.25478},
+  year={2026}
+}
+
+@article{segpcl2026,
+  title={Continual Learning with Vision-Language Models via Semantic-Geometry Preservation},
+  author={He, Chiyuan and Qiu, Zihuan and Meng, Fanman and Zhang, Runtong and Xu, Linfeng and Wu, Qingbo and Li, Hongliang},
+  journal={IEEE Transactions on Circuits and Systems for Video Technology},
+  year={2026},
+  doi={10.1109/TCSVT.2026.3723096}
+}
+
+@article{gr4cil2026,
+  title={{GR4CIL}: Gap-compensated Routing for {CLIP}-based Class Incremental Learning},
+  author={Wang, Tianqi and Guo, Jingcai},
+  journal={arXiv preprint arXiv:2604.17822},
+  year={2026}
+}
+
+@article{dulbe2026,
+  title={Dual-Mode Low-Rank Learner with Bridge-Prototype Ensemble for Vision-Language Class-Incremental Learning},
+  author={He, Chiyuan and Qiu, Zihuan and Meng, Fanman and Wang, Chao and Chen, Liangjiang and Xu, Linfeng and Wu, Qingbo and Li, Hongliang},
+  journal={arXiv preprint arXiv:2609.36759},
+  year={2026}
+}
+
+@inproceedings{vila2026,
+  title={{VILA} (exact title to be checked)},
+  author={{VILA authors}},
+  booktitle={International Conference on Machine Learning},
+  year={2026},
+  note={VERIFY title, authors, venue}
+}
+
+@article{golub1979gcv,
+  title={Generalized Cross-Validation as a Method for Choosing a Good Ridge Parameter},
+  author={Golub, Gene H. and Heath, Michael and Wahba, Grace},
+  journal={Technometrics},
+  volume={21},
+  number={2},
+  pages={215--223},
+  year={1979}
+}
+
+@article{allen1974press,
+  title={The Relationship Between Variable Selection and Data Augmentation and a Method for Prediction},
+  author={Allen, David M.},
+  journal={Technometrics},
+  volume={16},
+  number={1},
+  pages={125--127},
+  year={1974}
+}
+
+@book{kish1965,
+  title={Survey Sampling},
+  author={Kish, Leslie},
+  publisher={John Wiley \& Sons},
+  year={1965}
+}
+
+@article{hinton2002poe,
+  title={Training Products of Experts by Minimizing Contrastive Divergence},
+  author={Hinton, Geoffrey E.},
+  journal={Neural Computation},
+  volume={14},
+  number={8},
+  pages={1771--1800},
+  year={2002}
+}
+
+@inproceedings{hendrycks2021imagenetr,
+  title={The Many Faces of Robustness: A Critical Analysis of Out-of-Distribution Generalization},
+  author={Hendrycks, Dan and Basart, Steven and Mu, Norman and Kadavath, Saurav and Wang, Frank and Dorundo, Evan and Desai, Rahul and Zhu, Tyler and Parajuli, Samyak and Guo, Mike and Song, Dawn and Steinhardt, Jacob and Gilmer, Justin},
+  booktitle={IEEE/CVF International Conference on Computer Vision},
+  year={2021}
+}
+
+@techreport{krizhevsky2009cifar,
+  title={Learning Multiple Layers of Features from Tiny Images},
+  author={Krizhevsky, Alex},
+  institution={University of Toronto},
+  year={2009}
+}
+
+@misc{le2015tiny,
+  title={Tiny {ImageNet} Visual Recognition Challenge},
+  author={Le, Ya and Yang, Xuan},
+  howpublished={CS231N course report, Stanford University},
+  year={2015}
+}
+
+@inproceedings{rebuffi2017icarl,
+  title={{iCaRL}: Incremental Classifier and Representation Learning},
+  author={Rebuffi, Sylvestre-Alvise and Kolesnikov, Alexander and Sperl, Georg and Lampert, Christoph H.},
+  booktitle={IEEE Conference on Computer Vision and Pattern Recognition},
+  year={2017}
+}
+
+@article{kirkpatrick2017ewc,
+  title={Overcoming Catastrophic Forgetting in Neural Networks},
+  author={Kirkpatrick, James and Pascanu, Razvan and Rabinowitz, Neil and Veness, Joel and Desjardins, Guillaume and Rusu, Andrei A. and Milan, Kieran and Quan, John and Ramalho, Tiago and Grabska-Barwinska, Agnieszka and Hassabis, Demis and Clopath, Claudia and Kumaran, Dharshan and Hadsell, Raia},
+  journal={Proceedings of the National Academy of Sciences},
+  volume={114},
+  number={13},
+  pages={3521--3526},
+  year={2017}
+}
+
+@inproceedings{wang2022l2p,
+  title={Learning to Prompt for Continual Learning},
+  author={Wang, Zifeng and Zhang, Zizhao and Lee, Chen-Yu and Zhang, Han and Sun, Ruoxi and Ren, Xiaoqi and Su, Guolong and Perot, Vincent and Dy, Jennifer and Pfister, Tomas},
+  booktitle={IEEE/CVF Conference on Computer Vision and Pattern Recognition},
+  year={2022}
+}

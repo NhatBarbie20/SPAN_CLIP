@@ -1,0 +1,16 @@
+{
+  "id": "nhatloidinh/cl-clip-dmnsp-cifar100-5-5",
+  "title": "CL CLIP dmnsp CIFAR100 5-5",
+  "code_file": "run_dmnsp.py",
+  "language": "python",
+  "kernel_type": "script",
+  "is_private": true,
+  "enable_gpu": true,
+  "enable_tpu": false,
+  "enable_internet": true,
+  "dataset_sources": [],
+  "kernel_sources": [],
+  "competition_sources": [],
+  "model_sources": [],
+  "machine_shape": "NvidiaTeslaT4"
+}

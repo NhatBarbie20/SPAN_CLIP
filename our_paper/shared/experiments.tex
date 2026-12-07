@@ -1,0 +1,559 @@
+% ---------------------------------------------------------------- Experiments
+\section{Experiments}
+\label{sec:experiments}
+
+\subsection{Setup}
+\paragraph{Protocol.}
+CLIP ViT-B/16 with the OpenAI weights, exemplar-free class-incremental learning. We report
+\emph{Avg}, the mean of the accuracies measured after each task, and \emph{Last}, the accuracy after the final
+task, both in percent on the test split over all classes seen so far.
+\textbf{CIFAR-100}~\citep{krizhevsky2009cifar}: 100 classes split evenly into 10, 20 or 50 tasks.
+\textbf{ImageNet-R}~\citep{hendrycks2021imagenetr}: 200 classes split evenly into 10 or 20 tasks.
+\textbf{TinyImageNet}~\citep{le2015tiny}: a first task of 100 classes followed by tasks of 20, 10 or 5 classes
+(6, 11 or 21 tasks), the protocol of \citet{zheng2023zscl}.
+\textbf{CUB-200}~\citep{wah2011cub}, a \emph{held-out} dataset: 200 bird species, 9430 training and 2358 test
+images as in \citet{zhou2025adam} and \citet{huang2024rapf}, 10 tasks of 20 classes (B0 Inc20). It was not used
+to build the configuration of \method{}; class orders are random permutations with seeds 1993, 0 and 2024.
+Unless marked, our numbers are the mean and standard deviation over three class orders (the order of the
+respective baseline repository and two random orders).
+
+\paragraph{Baselines.}
+Published numbers are taken from the original papers or from the comparison tables of DMNSP and MG-CLIP (\pap); DMNSP reports means over five seeds and MG-CLIP over three class orders. The baselines in the tables are
+LwF-VR~\citep{ding2022lwfvr}, ZSCL~\citep{zheng2023zscl}, MoE-Adapters~\citep{yu2024moe},
+MagMax~\citep{marczak2024magmax}, RAPF~\citep{huang2024rapf}, and adapters trained with the gradient projections
+of GPM~\citep{saha2021gpm} and TRGP~\citep{lin2022trgp}. We also re-ran the official code of
+MG-CLIP~\citep{huang2025mgclip} and DMNSP~\citep{kang2025dmnsp} on our splits with one class order (\rerun).
+MG-CLIP does not provide a TinyImageNet configuration; we ported it with the hyper-parameters of its CIFAR-100
+configuration and the number of epochs given by its own estimation procedure, so that row is our port and may
+under-represent the method. We also ran SimpleCIL~\citep{zhou2025adam}, RAPF, ENGINE~\citep{zhou2025engine} and
+BoFA~\citep{li2026bofa} with the C3Box toolbox~\citep{sun2026c3box} on our data and the seed-1993 class order,
+without exemplars and with the toolbox's default hyper-parameters (\cbx). Numbers marked \unv{} are from concurrent 2026 work~\citep{segpcl2026,gr4cil2026,dulbe2026}
+and are copied from their tables. \ifshort They are not directly comparable: single 10-task numbers, stored visual prototypes, and for GR4CIL one
+LoRA branch per task; ``SeGP-CL (CLIP)'' is its variant without the prototype branch.\else They are not directly comparable. All three report 10-task splits only, and
+they give a single number without stating how many class orders it covers. All three store per-class visual
+prototypes. GR4CIL adds one LoRA branch per task and runs all $T$ branches at test time. The headline SeGP-CL
+row adds a drift-corrected prototype branch, so we also list its CLIP-only variant (``SeGP-CL (CLIP)''), which is
+the closest to our setting.\fi{}
+
+\paragraph{Implementation.}
+One configuration is used for every dataset and split (\cref{tab:knobs}): LoRA rank 8 ($\alpha = 16$) on both MLP
+layers of all 12 blocks, AdamW, learning rate $10^{-3}$ with a one-cycle schedule, 3 epochs per task, batch size
+64, random resized crops (scale $0.6$--$1$) and horizontal flips. \ifshort Grids are listed in the supplementary material.\else Grids: $\lambda$, 41 log-spaced values in
+$[10^{-3}, 10^{7}]$; $\eta$, 17 in $[10^{-3}, 10^{5}]$; $\beta \in \{0.3, 1, 3, 10, 30, 100\}$;
+$a \in \{0, 0.125, \dots, 8\}$ in powers of two.\fi{} \emph{Frozen} denotes the same head on the unadapted backbone.
+
+\subsection{Main Results}
+\label{sec:results}
+
+\begin{table*}[t]
+\caption{CIFAR-100, Avg / Last (\%). Per column, the best value is in bold and the best value of a method other
+than ours is underlined. \pap: original paper; \rerun: our re-run of the official code (one class order); \cbx:
+our run with the C3Box toolbox and its default hyper-parameters (one class order); \rpc: our re-implementation of RanPAC on the frozen backbone, without its first-session adaptation (mean over three class orders); \unv: concurrent 2026 work,
+different conditions (\cref{sec:experiments}); \one: ours, one class order.}
+\label{tab:cifar}
+\centering
+\small
+\begin{tabular}{@{}lcccccc@{}}
+\toprule
+ & \multicolumn{2}{c}{10 tasks} & \multicolumn{2}{c}{20 tasks} & \multicolumn{2}{c}{50 tasks} \\
+\cmidrule(lr){2-3}\cmidrule(lr){4-5}\cmidrule(lr){6-7}
+Method & Avg & Last & Avg & Last & Avg & Last \\
+\midrule
+Zero-shot CLIP\pap & 74.47 & 65.92 & 75.20 & 65.74 & 75.67 & 65.94 \\
+\ifshort\else
+SimpleCIL\cbx & 79.10 & 70.08 & -- & -- & -- & -- \\
+\fi
+\ifshort\else
+LwF-VR\pap & 78.81 & 70.75 & 74.54 & 63.54 & 71.02 & 59.45 \\
+ZSCL\pap & 82.15 & 73.65 & 80.39 & 69.58 & 79.92 & 67.36 \\
+\fi
+\ifshort\else
+MoE-Adapters\pap & 85.21 & 77.52 & 83.72 & 76.20 & 83.60 & 75.24 \\
+\fi
+\ifshort\else
+MagMax\pap & 85.63 & 79.00 & -- & 76.84 & -- & -- \\
+\fi
+RAPF\pap & 86.19 & 79.04 & -- & -- & -- & -- \\
+RAPF\cbx & 85.99 & 78.28 & -- & -- & 80.04 & 65.57 \\
+Adapter + GPM\pap & 86.73 & 79.14 & 85.01 & 76.80 & 82.81 & 73.60 \\
+\ifshort\else
+Adapter + TRGP\pap & 85.69 & 77.82 & 84.80 & 76.14 & 83.70 & 73.67 \\
+\fi
+DMNSP\pap & 87.59 & 79.94 & 85.29 & 76.96 & 83.66 & 74.58 \\
+DMNSP\rerun & 87.25 & 79.43 & 85.04 & 77.23 & 84.11 & 75.01 \\
+MG-CLIP\pap & 87.00 & 80.57 & -- & 79.31 & -- & -- \\
+MG-CLIP\rerun & 86.98 & 80.16 & 85.75 & 77.86 & 85.03 & 76.12 \\
+ENGINE\cbx & 84.39 & 76.49 & -- & -- & -- & -- \\
+\ifshort\else
+BoFA\cbx & 83.57 & 75.53 & -- & -- & -- & -- \\
+\fi
+RanPAC\rpc & 88.14\std{0.79} & 82.39\std{0.00} & \second{88.62}\std{0.79} & \second{82.39}\std{0.00} & \second{88.57}\std{0.68} & \second{82.39}\std{0.00} \\
+\midrule
+GR4CIL\unv & 89.35 & 83.22 & -- & 79.52 & -- & -- \\
+DuLBE\unv & 89.5 & 84.2 & -- & -- & -- & -- \\
+SeGP-CL\unv & \second{89.8} & \second{84.6} & -- & -- & -- & -- \\
+SeGP-CL (CLIP)\unv & 88.2 & 83.2 & -- & -- & -- & -- \\
+\midrule
+Frozen (ours)\one & 88.56 & 82.64 & -- & 82.81 & -- & 82.81 \\
+\method{} & \best{90.42}\std{0.54} & \best{85.42}\std{0.13} & \best{89.87}\std{0.32} & \best{84.47}\std{0.35} & \best{89.02}\std{0.36} & \best{83.06}\std{0.25} \\
+\bottomrule
+\end{tabular}
+\end{table*}
+
+\begin{table*}[t]
+\caption{TinyImageNet, first task of 100 classes, then 20 / 10 / 5 classes per task; Avg / Last (\%). Marks as in
+\cref{tab:cifar}. The MG-CLIP row is our port (see text). ``Head only'': \method{} without text expert, class
+weights and weighted GCV, three class orders except Inc\,5.}
+\label{tab:tiny}
+\centering
+\small
+\begin{tabular}{@{}lcccccc@{}}
+\toprule
+ & \multicolumn{2}{c}{Inc 20 (6 tasks)} & \multicolumn{2}{c}{Inc 10 (11 tasks)} & \multicolumn{2}{c}{Inc 5 (21 tasks)} \\
+\cmidrule(lr){2-3}\cmidrule(lr){4-5}\cmidrule(lr){6-7}
+Method & Avg & Last & Avg & Last & Avg & Last \\
+\midrule
+Zero-shot CLIP\pap & 69.62 & 65.30 & 69.55 & 65.59 & 69.49 & 65.30 \\
+\ifshort\else
+SimpleCIL\cbx & -- & -- & 68.72 & 65.84 & -- & -- \\
+\fi
+\ifshort\else
+LwF-VR\pap & 77.56 & 70.89 & 74.12 & 67.05 & 69.94 & 63.89 \\
+ZSCL\pap & 80.27 & 73.57 & 78.61 & 71.62 & 77.18 & 68.30 \\
+\fi
+\ifshort\else
+MoE-Adapters\pap & 81.12 & 76.81 & 80.23 & 76.35 & 79.96 & 75.77 \\
+\fi
+\ifshort\else
+Adapter + GPM\pap & 82.82 & 78.24 & 81.84 & 76.54 & 81.12 & 75.58 \\
+\fi
+Adapter + TRGP\pap & 81.91 & 78.34 & 81.69 & 77.94 & 81.49 & \second{77.89} \\
+RAPF\cbx & 78.31 & 74.25 & 77.00 & 72.45 & 75.38 & 71.01 \\
+\ifshort\else
+BoFA\cbx & -- & -- & 74.04 & 70.66 & -- & -- \\
+\fi
+RanPAC\rpc & 79.74\std{0.10} & 76.72\std{0.00} & 79.89\std{0.15} & 76.72\std{0.00} & 80.03\std{0.16} & 76.72\std{0.00} \\
+DMNSP\pap & \second{83.28} & \second{79.14} & \second{82.70} & 77.94 & \second{81.96} & 77.10 \\
+DMNSP\rerun & 82.62 & 78.66 & 82.45 & \second{78.05} & 81.87 & 77.32 \\
+MG-CLIP\rerun{} (our port) & 81.68 & 77.55 & 79.61 & 75.23 & 76.34 & 72.22 \\
+\midrule
+Frozen (ours)\one & 80.35 & 77.21 & 80.38 & 77.21 & 80.36 & 77.21 \\
+\method{}, head only & 84.21\std{0.06} & 81.24\std{0.37} & 84.22\std{0.20} & 81.16\std{0.07} & \best{84.41}\one & 81.02\one \\
+\method{} & \best{84.56}\std{0.26} & \best{81.47}\std{0.12} & \best{84.38}\std{0.43} & \best{81.40}\std{0.09} & 84.30\std{0.22} & \best{81.12}\std{0.08} \\
+\bottomrule
+\end{tabular}
+\end{table*}
+
+\begin{table}[t]
+\caption{ImageNet-R, Avg / Last (\%). Marks as in \cref{tab:cifar}. \textsuperscript{*}Projection strength
+raised from $c = 0.01$ to $0.3$ for this dataset after observing its test accuracy (\cref{sec:ablation}); not a
+test-free configuration, excluded from the ranking. Re-runs at 20 tasks use the class order of the MG-CLIP
+ImageNet-R configuration.}
+\label{tab:imr}
+\centering
+\small
+\setlength{\tabcolsep}{1.5pt}
+\begin{tabular}{@{}lcccc@{}}
+\toprule
+ & \multicolumn{2}{c}{10 tasks} & \multicolumn{2}{c}{20 tasks} \\
+\cmidrule(lr){2-3}\cmidrule(lr){4-5}
+Method & Avg & Last & Avg & Last \\
+\midrule
+\ifshort\else
+Zero-shot CLIP\pap & 79.12 & 72.00 & -- & -- \\
+\fi
+\ifshort\else
+SimpleCIL\cbx & 78.29 & 70.60 & -- & -- \\
+\fi
+\ifshort\else
+MoE-Adapters\pap & 85.28 & 80.77 & -- & 79.58 \\
+\fi
+\ifshort\else
+MagMax\pap & 87.13 & 80.85 & -- & 80.18 \\
+\fi
+RAPF\pap & 85.58 & 80.28 & 86.28 & 79.62 \\
+\ifshort\else
+Adapter + GPM\pap & 86.18 & 80.11 & 86.73 & 80.65 \\
+\fi
+\ifshort\else
+Adapter + TRGP\pap & 86.24 & 81.29 & 86.07 & 81.21 \\
+\fi
+DMNSP\pap & 87.49 & 81.94 & 86.81 & \second{82.72} \\
+DMNSP\rerun & 86.93 & 81.45 & 86.47 & 80.40 \\
+MG-CLIP\pap & 87.58 & 82.67 & -- & 82.12 \\
+MG-CLIP\rerun & 87.59 & 82.67 & \second{87.30} & 81.58 \\
+ENGINE\cbx & 84.86 & 79.25 & -- & -- \\
+BoFA\cbx & 84.67 & 79.12 & -- & -- \\
+RanPAC\rpc & 85.18\std{.53} & 79.55\std{.00} & 85.67\std{.61} & 79.55\std{.00} \\
+\midrule
+DuLBE\unv & 88.4 & \second{84.3} & -- & -- \\
+SeGP-CL\unv & \second{88.9} & \best{84.8} & -- & -- \\
+SeGP-CL (CLIP)\unv & 87.4 & 83.9 & -- & -- \\
+GR4CIL\unv & \best{89.50} & 84.15 & -- & 81.36 \\
+\midrule
+Frozen (ours)\one & 84.10 & 77.90 & 84.53 & 77.90 \\
+\method{} & 87.87\std{.41} & 83.57\std{.09} & \best{87.92}\std{.40} & \best{83.08}\std{.09} \\
+\method{}, $c{=}0.3$\textsuperscript{*} & 88.85\std{.33} & 84.94\std{.25} & 88.91\std{.36} & 84.14\std{.24} \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+
+\begin{table}[t]
+\caption{CUB-200 (held-out), B0 Inc20 (10 tasks), CLIP ViT-B/16 OpenAI, Avg / Last (\%). \pap: from Table 4 of
+RAPF. \textsuperscript{e}: stores exemplars. Other marks as in \cref{tab:cifar}. DMNSP and MG-CLIP have no
+CUB-200 configuration; we ran each with its own ImageNet-R hyper-parameters (port). Frozen and \method{}: mean
+over three class orders.}
+\label{tab:cub}
+\centering
+\small
+\begin{tabular}{@{}lcc@{}}
+\toprule
+Method & Avg & Last \\
+\midrule
+Zero-shot CLIP\pap & 60.60 & 51.16 \\
+\ifshort\else
+CODA-Prompt~\citep{smith2023coda}\pap & 66.61 & 50.88 \\
+\fi
+\ifshort\else
+DualPrompt~\citep{wang2022dualprompt}\pap & 71.74 & 62.14 \\
+\fi
+\ifshort\else
+L2P++~\citep{wang2022l2p}\pap & 71.90 & 62.99 \\
+\fi
+\ifshort\else
+SLCA~\citep{zhang2023slca}\pap & 73.30 & 60.39 \\
+\fi
+\ifshort\else
+ADAM-Adapter~\citep{zhou2025adam}\pap & 78.80 & 70.61 \\
+\fi
+PROOF\textsuperscript{e}~\citep{zhou2025proof}\pap & 83.11 & 75.53 \\
+RAPF~\citep{huang2024rapf}\pap & 83.04 & 76.34 \\
+\ifshort\else
+SimpleCIL\cbx & 83.26 & 75.02 \\
+\fi
+ENGINE\cbx & 85.61 & 79.18 \\
+BoFA\cbx & \second{85.64} & \second{79.90} \\
+RanPAC\rpc & \best{88.14}\std{0.51} & \best{82.57}\std{0.00} \\
+DMNSP\rerun{} (port) & 73.54 & 60.01 \\
+MG-CLIP\rerun{} (port) & 78.07 & 68.15 \\
+\midrule
+Frozen (ours) & 86.74\std{0.64} & 80.04\std{0.07} \\
+\method{} & 87.45\std{0.56} & 81.34\std{0.11} \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\paragraph{CIFAR-100 (\cref{tab:cifar}).}
+\ifshort \method{} leads on all splits, $0.7$ to $3.0$ Last above frozen RanPAC.\else \method{} leads on all three splits: $5$ to $7$ points of Last above the CLIP baselines and $3.0$, $2.1$ and $0.7$
+above frozen RanPAC.\fi{} \ifshort Most
+of this is already in the frozen head ($82.6$ to $82.8$ Last at every length); adaptation adds $2.8$ points at 10
+tasks and only $0.3$ at 50, so the small loss over long sequences is mainly a property of the frozen head.\else Most
+of this is already present in the frozen head, which reaches $82.6$ to $82.8$ Last whatever the number of tasks.
+Adaptation adds $2.8$ points at 10 tasks and only $0.3$ at 50 tasks, where the text expert also lowers Last by
+$0.35$ on average relative to the head alone ($83.41$). The small loss from 10 to 50 tasks is therefore mainly a
+property of the frozen head.\fi{}\ifshort\else{} An earlier configuration with a first-task stopping rule
+(\cref{sec:gaprule}), without text expert and class weights, gave $85.75$ / $84.65$ / $83.40$ Last over three
+orders.\fi
+
+\paragraph{ImageNet-R (\cref{tab:imr}).}
+\method{} improves over MG-CLIP by $0.3$ Avg and $0.9$ Last at 10 tasks and over DMNSP by $1.1$ Avg and $0.4$
+Last at 20 tasks. \ifshort The Avg differences at 10 tasks are within one standard deviation. ENGINE and BoFA are about $3$ Avg and
+$4.3$ Last below; SeGP-CL (CLIP) is on par, the other concurrent rows $0.6$ to $1.2$ Last higher. With $c = 0.3$,
+chosen on test and not ranked, \method{} gains $1.4$ and $1.1$ Last; the same change hurts CIFAR-100 and
+TinyImageNet (\cref{sec:ablation}).\else The Avg differences at 10 tasks are within one standard deviation over class orders. Among
+the concurrent methods, the CLIP-only variant of SeGP-CL is on par with \method{} ($87.4 / 83.9$). The other rows are
+$0.5$ to $1.6$ points higher in Avg and $0.6$ to $1.2$ in Last, with the extra mechanisms of \cref{sec:related}.
+Against our re-runs at 20 tasks the margin is $0.6$ Avg / $1.5$ Last (MG-CLIP) and $1.5$ / $2.7$ (DMNSP); ENGINE
+and BoFA, run with C3Box at 10 tasks, are about $3$ Avg and $4.3$ Last below, and frozen RanPAC $2.7$ Avg and $4.0$
+Last below. With a weaker projection ($c = 0.3$,
+last row) \method{} reaches $88.85 / 84.94$ and $88.91 / 84.14$ over three class orders, $+1.4$ and $+1.1$ Last
+over $c = 0.01$. Weaker projections hurt CIFAR-100 and TinyImageNet (\cref{sec:ablation}), so this row uses a
+per-dataset value chosen on test accuracy; we show it only to measure how much a better projection strength is
+worth, and do not rank it.\fi{}
+
+\paragraph{TinyImageNet (\cref{tab:tiny}).}
+Over three class orders, \method{} improves over the DMNSP re-run by $1.9$ to $2.4$ Avg and $2.8$ to $3.8$ Last,
+and its Last is nearly constant across the three splits ($81.1$ to $81.5$), whereas the baselines lose accuracy as
+tasks get smaller. Most of the gain is already in the head-only variant (without text expert, class weights and
+weighted GCV): the complete configuration adds only $0.1$ to $0.25$ Last, and at Inc\,5 its Avg is $0.1$ below
+the head-only run, which has one order. RAPF and BoFA run with C3Box stay below our frozen head ($71$ to $74$ Last
+against $77.2$), and so does frozen RanPAC ($76.72$).
+
+\paragraph{CUB-200, held-out (\cref{tab:cub}).}
+\ifshort Unchanged, \method{} is $1.4$ Last above BoFA but $1.2$ below frozen RanPAC: our frozen head
+($80.04$) is $2.5$ below RanPAC's, and adaptation ($+1.30$) does not close the gap.\else Run unchanged on this dataset, not used during design, \method{} is $4.4$ Avg and $5.0$ Last above RAPF and
+above PROOF, which stores exemplars. Most of the margin comes from the analytic head (frozen: $80.04$ Last);
+adaptation adds $1.30$ Last, with a gain on all three class orders. The strongest baselines we ran on the same
+data and order, BoFA ($85.64 / 79.90$) and ENGINE ($85.61 / 79.18$), are $1.8$ Avg and $1.4$ Last below, and below
+our frozen head. DMNSP and MG-CLIP lose much more when moved to this dataset with their ImageNet-R settings.
+RanPAC, which we re-implemented on the same frozen backbone (final-layer features, ridge chosen on a hold-out split
+of the current task), is the strongest method on this dataset: $88.14 / 82.57$, $0.7$ Avg and $1.2$ Last above
+\method{}. Its frozen head is $2.5$ Last above ours, so on this small fine-grained dataset our head, not the
+adaptation, is the weak part; on ImageNet-R the order is reversed only after adaptation (frozen RanPAC $79.55$,
+our frozen head $77.90$, \method{} $83.57$).\fi{}
+
+\subsection{Ablations}
+\label{sec:ablation}
+
+\ifshort\else
+\begin{table}[tb]
+\caption{Component ablation on ImageNet-R, 10 tasks, Avg / Last (\%). Frozen rows: one class order; adapted rows:
+three class orders. The two blocks add components in a different order, so the increments are not comparable
+across blocks.}
+\label{tab:abl}
+\centering
+\small
+\begin{tabular}{@{}lcc@{}}
+\toprule
+Configuration & Avg & Last \\
+\midrule
+Frozen head & 84.10 & 77.90 \\
+\quad + class weights & 85.69 & 80.28 \\
+\quad + text expert (LOO weight) & 86.56 & 82.07 \\
+\midrule
+Adapted, head only & 83.58\std{0.66} & 78.77\std{0.18} \\
+\quad + text expert (LOO weight) & 86.95\std{0.48} & 82.38\std{0.09} \\
+\quad + class weights & 87.80\std{0.30} & 83.32\std{0.26} \\
+\quad + weighted GCV (\method{}) & 87.87\std{0.41} & 83.57\std{0.09} \\
+\bottomrule
+\end{tabular}
+\end{table}
+\fi
+
+\begin{table}[!tb]
+\caption{Regret of the closed-form criteria: Avg / Last (\%) at 10 tasks (TinyImageNet: Inc\,10), one class order,
+$c = 0.01$, the same training trajectory in every row. $\lambda$ and $\eta$ rows: head without text expert; $(\beta,
+a)$ rows: with text expert. ``Best fixed'': the best single value for the whole sequence in hindsight;
+``oracle'': the best value per task. Both use test labels and serve only as references.}
+\label{tab:regret}
+\centering
+\footnotesize
+\setlength{\tabcolsep}{3pt}
+\begin{tabular}{@{}llccc@{}}
+\toprule
+ & Choice & CIFAR-100 & ImageNet-R & TinyImageNet \\
+\midrule
+$\lambda$ & $\GCV_w$ (ours) & 90.11/85.47 & 86.71/82.18 & 84.42/81.28 \\
+ & GCV, row count & 90.23/85.42 & 85.74/82.18 & 84.27/81.06 \\
+ & LOO, current task & 90.70/85.48 & 86.71/82.13 & 84.39/81.28 \\
+ & best fixed & 90.83/85.76 & 86.71/82.13 & 84.55/81.36 \\
+ & oracle & 90.89/85.77 & 86.83/82.18 & 84.58/81.37 \\
+\midrule
+$\eta$ & LOCO (ours) & 90.11/85.47 & 86.71/82.18 & 84.42/81.28 \\
+ & best fixed & 90.14/85.46 & 86.69/82.30 & 84.46/81.28 \\
+ & no compensation & 89.62/84.72 & 86.69/82.17 & 84.38/81.15 \\
+\midrule
+$(\beta, a)$ & LOO (ours) & 90.11/85.10 & 87.57/83.85 & 84.42/81.28 \\
+ & no text ($a = 0$) & 90.11/85.47 & 86.71/82.18 & 84.42/81.28 \\
+ & best fixed & 90.28/85.50 & 88.05/83.77 & 85.06/81.72 \\
+ & oracle & 90.37/85.62 & 88.15/83.87 & 85.12/81.78 \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\paragraph{Where the gain comes from\ifshort\else{} (\cref{tab:abl})\fi.}
+On ImageNet-R the text expert accounts for $3.6$ points of Last and class weights for about one. Backbone
+adaptation contributes $1.5$ points over the frozen head with the same text expert and class weights
+($83.57$ against $82.07$). Without the text expert, the adapted head is not better than the frozen one in Avg.
+
+\paragraph{Weighted GCV.}
+With the weight sum as sample size, GCV selected the grid minimum $\lambda = 10^{-3}$ at tasks 2 and 3 of
+ImageNet-R (head accuracy $84.4$, $86.8$); with $\neff$ it selects $10^{4}$ and $3 \times 10^{3}$ ($91.9$, $89.6$).
+After text fusion the difference is within noise.
+
+\paragraph{How much the criteria give away (\cref{tab:regret}).}
+This is the direct test of our question. The ridge parameter chosen by $\GCV_w$ is within $0.3$ Last of the
+per-task oracle on CIFAR-100 and within $0.1$ on the other two datasets, while GCV with the row count loses $1.0$
+Avg on ImageNet-R. LOCO is within $0.12$ Last of the best fixed $\eta$ and $0.75$ above no compensation on
+CIFAR-100. The fusion criterion is the weak one: near the oracle on ImageNet-R, but on CIFAR-100 it lowers Last by
+$0.37$ relative to no text, and on TinyImageNet it always picks $a = 0$ and misses $0.44$ Last. Leave-one-out on the
+images of the current task, which the head has fitted, is not a reliable signal for the text weight.
+
+\ifshort\else
+\begin{table}[t]
+\caption{Effect of the LOCO drift compensation, head only (no text expert), Avg / Last (\%).
+C: CIFAR-100, R: ImageNet-R, T: TinyImageNet. C and R rows include class weights and weighted GCV; T rows do
+not (the head-only rows of \cref{tab:tiny}). R and T: three class orders.}
+\label{tab:loco}
+\centering
+\small
+\begin{tabular}{@{}lcc@{}}
+\toprule
+Setting & No compensation & LOCO \\
+\midrule
+C, 10 tasks\one & 89.94 / 84.49 & 90.27 / 85.57 \\
+C, 20 tasks\one & 89.68 / 84.02 & 90.03 / 84.75 \\
+C, 50 tasks\one & 88.75 / 82.60 & 89.19 / 83.59 \\
+R, 10 tasks & 87.04 / 81.93 & 87.03 / 81.90 \\
+R, 20 tasks & 86.77 / 81.12 & 86.76 / 81.11 \\
+T, Inc 20 & 84.12 / 81.11 & 84.21 / 81.24 \\
+T, Inc 10 & 84.18 / 81.05 & 84.22 / 81.16 \\
+\bottomrule
+\end{tabular}
+\end{table}
+\fi
+
+\paragraph{Drift compensation\ifshort\else{} (\cref{tab:loco})\fi.}
+With the update shrinkage $s = 0.5$, LOCO compensation adds $0.7$ to $1.1$ points of Last on CIFAR-100 and
+nothing measurable on ImageNet-R and TinyImageNet, where shrinkage keeps the drift small. In the same pipeline at 10 tasks, SDC, SLDC and DMC-OT are within $0.35$ Last of LOCO, except SLDC
+on ImageNet-R ($-0.95$).
+
+\ifshort\else
+\begin{table}[t]
+\caption{Projection strength $c$ on ImageNet-R, Avg / Last (\%), one class order. ``Kept'': ratio of the projected
+to the unprojected update norm. Head rows exclude the text expert; ``full'' is \method{} with that $c$.}
+\label{tab:proj}
+\centering
+\small
+\setlength{\tabcolsep}{2pt}
+\begin{tabular}{@{}lccc@{}}
+\toprule
+ & $c = 0.01$ & $c = 0.1$ & $c = 1$ \\
+\midrule
+Kept & 0.07 & 0.21 & 0.53 \\
+\midrule
+\multicolumn{4}{@{}l}{\emph{10 tasks}} \\
+Head, no comp. & 86.65/81.87 & 87.40/83.13 & 87.27/82.03 \\
+Head, LOCO & 86.64/81.87 & 87.54/83.60 & 87.89/83.08 \\
+Full & 87.52/83.67 & \second{88.36}/\best{84.97} & \best{88.63}/\second{84.95} \\
+\midrule
+\multicolumn{4}{@{}l}{\emph{20 tasks}} \\
+Head, no comp. & 86.25/80.73 & 86.96/82.07 & 86.67/80.78 \\
+Head, LOCO & 86.25/80.72 & 87.23/82.72 & 87.50/82.00 \\
+Full & 87.51/82.97 & \second{88.39}/\best{84.62} & \best{88.61}/\second{84.07} \\
+\bottomrule
+\end{tabular}
+\end{table}
+\fi
+
+\paragraph{Projection strength\ifshort\else{} (\cref{tab:proj})\fi.}
+On ImageNet-R, $c = 0.01$ keeps only $7\%$ of each update and the backbone barely adapts; $c = 0.1$ multiplies
+the drift by five, which stays predictable (LOCO $R^2$ $0.55$ to $0.83$), and the gain from compensation rises
+from none to $0.5$--$1.2$ Last. Removing the shrinkage ($s = 1$) at $c = 0.01$ changes nothing
+($87.34 / 83.43$), so the projection is the binding constraint.\ifshort\else{} When the down-projection of LoRA is instead constrained and
+the step is not projected, drift becomes unpredictable ($R^2 \approx 0.4$) and accuracy drops
+(\cref{app:negative}).\fi{}
+
+\ifshort\else
+\begin{table}[tb]
+\caption{Unpredictable drift $\nu = \Delta_{\mathrm{rel}}(1 - R^2_{\LOCO})$ per task ($\Delta_{\mathrm{rel}}$: mean
+relative change of the current task's features $\|\bfm{u}^+ - \bfm{u}^-\| / \|\bfm{u}^-\|$; both on training
+images) and change of Last against $c = 0.01$, full \method{}, one class order. Starred values were predicted
+before the run (see text).}
+\label{tab:udrift}
+\centering
+\small
+\setlength{\tabcolsep}{3pt}
+\begin{tabular}{@{}lcccc@{}}
+\toprule
+Setting & $c = 0.01$ & $c = 0.03$ & $c = 0.1$ & $c = 1$ \\
+\midrule
+\multicolumn{5}{@{}l}{\emph{$\nu$ (mean over tasks)}} \\
+R, 10 tasks & .001 & .003 & .007 & .020 \\
+C, 10 tasks & .007 & .010 & .020 & .041 \\
+T, Inc 10 & .005 & .010 & .022 & .046 \\
+C, 20 tasks & -- & .014 & .027 & -- \\
+C, 50 tasks & -- & .019 & -- & -- \\
+\midrule
+\multicolumn{5}{@{}l}{\emph{$\Delta$Last vs.\ $c = 0.01$}} \\
+R, 10 tasks & 0 & $+0.58^{*}$ & $+1.30$ & $+1.28$ \\
+R, 20 tasks & 0 & $+0.95^{*}$ & $+1.65$ & $+1.10$ \\
+C, 10 tasks & 0 & $-0.24^{*}$ & $-0.46$ & $-3.85$ \\
+T, Inc 10 & 0 & $-0.09^{*}$ & $-0.45$ & $-6.11$ \\
+C, 20 tasks & 0 & $-1.04^{*}$ & $-6.42$ & -- \\
+C, 50 tasks & 0 & $-1.67^{*}$ & $-8.89^{*}$ & -- \\
+\bottomrule
+\end{tabular}
+\end{table}
+\fi
+
+\begin{figure}[!tb]
+\centering
+\includegraphics[width=\columnwidth]{../shared/fig_udrift.pdf}
+\caption{Unpredictable drift $\nu$ against the change of Last relative to $c = 0.01$ (full \method{}, one class
+order); points of one setting are joined in order of increasing $c \in \{0.01, 0.03, 0.1, 1\}$.}
+\label{fig:udrift}
+\end{figure}
+
+\paragraph{Unpredictable drift (\cref{fig:udrift}\ifshort\else{}, \cref{tab:udrift}\fi).}
+The same $c = 0.1$ that helps ImageNet-R costs $0.45$ Last on CIFAR-100 and TinyImageNet at 10 tasks and $6$ to
+$9$ points on longer CIFAR-100 sequences. \ifshort The raw drift does not explain this (ImageNet-R at $c = 0.1$ drifts as much as TinyImageNet at
+$c = 0.03$), but its unpredictable part $\nu = \Delta_{\mathrm{rel}}(1 - R^2_{\LOCO})$ separates them: every
+harmful setting has $\nu \geq 0.014$ and the best setting of every dataset $\nu \leq 0.007$. ImageNet-R at $c = 1$
+($\nu = 0.020$) still gains, so a budget on $\nu$ is a safety rule, not an optimum. Six of seven changes predicted
+before the runs matched, with thresholds from earlier runs: evidence, not validation.\else The raw drift does not explain this: ImageNet-R at $c = 0.1$ drifts as
+much as TinyImageNet at $c = 0.03$ ($\Delta_{\mathrm{rel}} \approx 0.03$), yet one gains and the other loses. The
+unpredictable part separates them: on CIFAR-100 and TinyImageNet, every setting that loses more than run-to-run
+noise has $\nu \geq 0.014$, and the best setting of every dataset has $\nu \leq 0.007$. The relation is not
+sufficient for harm: ImageNet-R at $c = 1$ has $\nu = 0.020$ and still gains $1.3$ points, so a budget on $\nu$ is
+a safety rule, not an optimum. Six of seven changes of Last predicted before the runs matched; two matches are
+within run-to-run noise and the thresholds came from earlier runs, so this is evidence, not validation.\fi{} Choosing
+per task the weakest projection with $\nu \le 0.01$ ($c \in \{0.1, 0.03, 0.01\}$, training images only) recovered
+the ImageNet-R gain without test data ($+1.4$ and $+1.2$ Last at 10 and 20 tasks) but lost $0.3$ to $0.8$ Last on
+CIFAR-100, growing with the number of tasks, so the budget has to cover the whole sequence rather than each task.
+
+\ifshort\else
+\subsection{A First-Task Stopping Rule That We Removed}
+\label{sec:gaprule}
+\fi
+\ifshort
+\else
+Earlier versions of \method{} stopped the training of the first task with a rule adapted from
+MG-CLIP~\citep{huang2025mgclip}: stop when the mean image--text similarity to non-matching classes has moved by
+more than $10\%$ relative to the pre-trained model. MG-CLIP evaluates the rule once per epoch and trains for at
+least one epoch; our variant evaluated it four times per epoch on 500 images and restored the last parameters
+that satisfied it, which can be the initial ones.
+
+On TinyImageNet, whose first task has 100 classes, the first check already measured a change between $0.07$ and
+$0.14$, so the rule fired or not depending on the class order and on the run, and when it fired at the first check
+the backbone was not adapted at all in the first task\ifshort{} (TinyImageNet Inc\,10, head only: Last $78.59 \pm 2.2$ with the rule against $81.16 \pm 0.07$ without, three class orders)\else{} (\cref{tab:gap})\fi. On CIFAR-100 with 10 tasks and on
+ImageNet-R the rule never fired, so removing it changes nothing there. On CIFAR-100 with 20 and 50 tasks the
+differences are within run-to-run variation ($0.4$ points of Last between two identical runs).
+
+We removed the rule from the method. \emph{This decision was taken after looking at test accuracy on
+TinyImageNet.} The rule is now absent on every dataset, so no dataset has its own configuration, but the
+TinyImageNet numbers in \cref{tab:tiny} are not free of selection on the test split.
+
+\fi
+
+\ifshort\else
+\begin{table}[t]
+\caption{First-task stopping rule, head only (no text expert). TinyImageNet Inc\,10: Last over three class
+orders. CIFAR-100: one class order. Avg / Last (\%).}
+\label{tab:gap}
+\centering
+\small
+\begin{tabular}{@{}lcc@{}}
+\toprule
+Setting & With rule & Without rule \\
+\midrule
+T, Inc 10 (3 orders) & 81.37 / 78.59\std{2.2} & 84.22 / 81.16\std{0.07} \\
+C, 20 tasks\one & 89.98 / 84.38 & 90.03 / 84.75 \\
+C, 50 tasks\one & 89.55 / 83.53 & 89.19 / 83.59 \\
+\bottomrule
+\end{tabular}
+\end{table}
+\fi
+
+\subsection{Limitations}
+\label{sec:limits}
+\textbf{Hand-set parameters and development on test splits.} \ifshort $s$ and $c$ were set with CIFAR-100 test accuracy
+(a development set); class weights and the removal of a stopping rule followed test diagnostics on ImageNet-R and
+TinyImageNet (\cref{tab:knobs}).\else The criteria select $\lambda$, $\eta$, $a$ and
+$\beta$. The shrinkage $s$ and projection strength $c$ were set on CIFAR-100 with access to its test accuracy, so
+CIFAR-100 is a development set; class weights were added after a diagnostic on the ImageNet-R test split, the
+stopping rule was removed after one on TinyImageNet, and the starred ImageNet-R row uses $c$ chosen on test.\fi{}
+\ifshort\else Selecting $s$ per task by simulated forgetting was worse than $s = 0.5$ on every
+dataset (\cref{app:negative}). \fi{}CUB-200 was not used during development (\cref{tab:cub}).
+\ifshort \textbf{Scope of the criteria.} They are out-of-sample for current-task rows, not for old classes.
+\textbf{Cost.} Per class a mean and a rank-64 covariance factor in $d = 3840$, plus one $M \times M$ Gram
+matrix.\else \textbf{What the criteria select.} The known components carry most of the accuracy; the parameters our criteria
+select have smaller effects than $c$ and $s$, and the criteria are out-of-sample for current-task rows, not for
+old classes.
+\textbf{Cost.} Per class we store a mean and a rank-64 covariance factor in $d = 3840$ (about $2.5 \times 10^5$
+numbers), plus one $M \times M$ Gram matrix and one input second moment per adapted layer.\fi{}
+\ifshort \else \textbf{Frozen head.} On CUB-200 and ImageNet-R a RanPAC head on final-layer features is $2.5$ and $1.7$ Last above our
+frozen head; on CIFAR-100 the two are equal. \fi{}\textbf{Scope.} Baseline re-runs use one class order, except RanPAC.
+With LAION-400M weights and an earlier configuration, adaptation was below the frozen head (CUB-200 $73.8$
+vs.\ $79.9$ Last), so it can hurt with other pre-trained weights.

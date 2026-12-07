@@ -1,0 +1,28 @@
+% Shared macros. Both main.tex files define \ifshort (true for the 7-page IJCAI version) before loading this file.
+\newcommand{\method}{SPAN-CLIP}
+\newcommand{\R}{\mathbb{R}}
+\newcommand{\E}{\mathbb{E}}
+\newcommand{\tr}{\operatorname{tr}}
+\newcommand{\df}{\operatorname{df}}
+\newcommand{\relu}{\operatorname{ReLU}}
+\newcommand{\softmax}{\operatorname{softmax}}
+\newcommand{\neff}{n_{\mathrm{eff}}}
+\newcommand{\GCV}{\operatorname{GCV}}
+\newcommand{\LOCO}{\operatorname{LOCO}}
+\newcommand{\bfm}[1]{\boldsymbol{#1}}
+\newcommand{\psiv}{\bfm{\psi}}
+\newcommand{\muv}{\bfm{\mu}}
+\newcommand{\Sig}{\bfm{\Sigma}}
+\newcommand{\thetav}{\bfm{\theta}}
+\newcommand{\Deltav}{\bfm{\Delta}}
+\newcommand{\best}[1]{\textbf{#1}}
+\newcommand{\second}[1]{\underline{#1}}
+\newcommand{\std}[1]{{\scriptsize$\pm$#1}}
+% Source marks used in the result tables
+\newcommand{\pap}{$^{\dagger}$}      % number copied from the original paper
+\newcommand{\rerun}{$^{\ddagger}$}   % re-run by us with the official code on our split (one class order)
+\newcommand{\unv}{$^{\S}$}           % concurrent 2026 work; numbers checked against the source (03/12/2026)
+\newcommand{\one}{$^{1}$}            % ours, a single class order
+% Visible reminder for things that must be fixed before submission (set \draftfalse to hide)
+\newif\ifdraft \drafttrue
+\newcommand{\todo}[1]{\ifdraft{\color{red}[TODO: #1]}\fi}

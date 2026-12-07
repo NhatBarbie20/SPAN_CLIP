@@ -1,0 +1,7 @@
+% Method overview (one task t) using the shared architecture diagram.
+\begin{figure*}[t]
+\centering
+\includegraphics[width=0.88\textwidth]{../shared/fig_pipeline.jpg}
+\caption{Overview of \method{} for one task $t$. (1) The CLIP ViT-B/16 image encoder is adapted with LoRA on all MLP blocks under a per-step soft projection and update shrinkage ($s = 0.5$). (2) An affine drift model selected by leave-one-class-out (LOCO) error shifts the stored means of previous classes while keeping their covariances. (3) Moment-matched pseudo-features from the rank-64 per-class Gaussian memory are combined with class-balanced current-task features ($\kappa = 500$). (4) A closed-form weighted ridge head ($\lambda$ by weighted GCV with $\neff$) is fused with the frozen CLIP text expert via product of experts ($(\beta, a)$ by closed-form LOO likelihood). No stored images and no test data are used.}
+\label{fig:pipeline}
+\end{figure*}

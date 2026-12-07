@@ -1,0 +1,76 @@
+% SPAN-CLIP, bản tiếng Việt theo định dạng IJCAI-27 (ijcai27.sty, named.bst).
+% Giới hạn main track: 7 trang nội dung chính + tối đa 2 trang tài liệu tham khảo.
+% Biên dịch: xelatex main && bibtex main && xelatex main && xelatex main
+\documentclass{article}
+\pdfpagewidth=8.5in
+\pdfpageheight=11in
+\usepackage{ijcai27}
+\usepackage{fontspec}
+\setmainfont{Times New Roman}
+\usepackage{soul}
+\usepackage{url}
+\usepackage[hidelinks]{hyperref}
+\usepackage[small]{caption}
+\usepackage{graphicx}
+\usepackage{amsmath,amssymb}
+\usepackage{amsthm}
+\usepackage{booktabs}
+\usepackage{placeins}
+\usepackage{xcolor}
+\usepackage{tikz}
+\usetikzlibrary{positioning,arrows.meta,fit,backgrounds,calc}
+\usepackage[capitalize,noabbrev]{cleveref}
+\urlstyle{same}
+
+% Nhãn tiếng Việt chuẩn học thuật
+\renewcommand{\abstractname}{Tóm tắt}
+\renewcommand{\figurename}{Hình}
+\renewcommand{\tablename}{Bảng}
+\renewcommand{\refname}{Tài liệu tham khảo}
+\renewcommand{\proofname}{Chứng minh}
+\newtheorem{proposition}{Mệnh đề}
+\crefname{section}{Mục}{Mục}
+\Crefname{section}{Mục}{Mục}
+\crefname{table}{Bảng}{Bảng}
+\Crefname{table}{Bảng}{Bảng}
+\crefname{figure}{Hình}{Hình}
+\Crefname{figure}{Hình}{Hình}
+\crefname{equation}{PT}{PT}
+\Crefname{equation}{Phương trình}{Phương trình}
+\crefname{proposition}{Mệnh đề}{Mệnh đề}
+\Crefname{proposition}{Mệnh đề}{Mệnh đề}
+
+% Ánh xạ lệnh trích dẫn kiểu natbib sang chuẩn IJCAI (named.bst)
+\newcommand{\citep}[1]{\cite{#1}}
+\newcommand{\citet}[1]{\citeauthor{#1}~\shortcite{#1}}
+\input{macros_vi}
+
+\title{Chọn Mô Hình Dạng Đóng cho Học Tăng Dần Theo Lớp Không Lưu Mẫu với CLIP}
+
+\author{
+    Tác giả ẩn danh
+    \affiliations
+    Đơn vị ẩn danh
+    \emails
+    anon@example.com
+}
+
+\begin{document}
+\maketitle
+
+\begin{abstract}
+\input{sections/abstract}
+\end{abstract}
+
+\input{sections/front}
+\input{sections/method}
+\input{sections/experiments}
+\input{sections/back}
+
+% IJCAI-27: mọi hình/bảng phải nằm trong 7 trang nội dung chính trước Tài liệu tham khảo.
+\FloatBarrier
+\bibliographystyle{named}
+\bibliography{../shared/refs}
+\clearpage
+\input{sections/appendix}
+\end{document}

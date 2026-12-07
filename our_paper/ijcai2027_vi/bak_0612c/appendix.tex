@@ -1,0 +1,35 @@
+% ---------------------------------------------------------------- Phụ lục
+\appendix
+\section{Luật dừng sớm tác vụ đầu đã loại bỏ}
+\label{sec:gaprule}
+Các phiên bản trước của \method{} áp dụng luật dừng sớm tác vụ đầu phỏng theo MG-CLIP~\citep{huang2025mgclip}: dừng khi độ tương đồng ảnh--văn bản với lớp âm thay đổi quá $10\%$, kiểm tra 4 lần mỗi epoch. Trên TinyImageNet (tác vụ đầu có 100 lớp), ngay lần kiểm tra đầu mức đổi đã dao động $0.07$--$0.14$, khiến luật kích hoạt ngẫu nhiên tuỳ thứ tự lớp (Inc\,10 chỉ head: $78.59 \pm 2.2$ Last khi có luật so với $81.16 \pm 0.07$ khi bỏ, 3 thứ tự lớp); trên các bộ khác luật không kích hoạt hoặc chênh trong mức nhiễu. Chúng tôi đã bỏ luật này khỏi toàn bộ hệ thống. \emph{Quyết định này được đưa ra sau khi quan sát độ chính xác test trên TinyImageNet}, nên các số liệu TinyImageNet không hoàn toàn độc lập với tập kiểm thử.
+
+\section{Phần trôi không đoán được theo $c$}
+\label{app:udrift}
+\begin{table}[tb]
+\caption{Phần trôi không đoán được $\nu = \Delta_{\mathrm{rel}}(1 - R^2_{\LOCO})$ mỗi tác vụ ($\Delta_{\mathrm{rel}}$: độ đổi tương đối trung bình $\|\bfm{u}^+ - \bfm{u}^-\| / \|\bfm{u}^-\|$ trên ảnh huấn luyện) và $\Delta$Last so với $c = 0.01$, cấu hình đầy đủ, 1 thứ tự lớp. Dấu * là các giá trị được dự đoán trước khi chạy.}
+\label{tab:udrift}
+\centering
+\small
+\setlength{\tabcolsep}{3pt}
+\begin{tabular}{@{}lcccc@{}}
+\toprule
+Thiết lập & $c = 0.01$ & $c = 0.03$ & $c = 0.1$ & $c = 1$ \\
+\midrule
+\multicolumn{5}{@{}l}{\emph{$\nu$ (trung bình qua các tác vụ)}} \\
+R, 10 tác vụ & .001 & .003 & .007 & .020 \\
+C, 10 tác vụ & .007 & .010 & .020 & .041 \\
+T, Inc 10 & .005 & .010 & .022 & .046 \\
+C, 20 tác vụ & -- & .014 & .027 & -- \\
+C, 50 tác vụ & -- & .019 & -- & -- \\
+\midrule
+\multicolumn{5}{@{}l}{\emph{$\Delta$Last so với $c = 0.01$}} \\
+R, 10 tác vụ & 0 & $+0.58^{*}$ & $+1.30$ & $+1.28$ \\
+R, 20 tác vụ & 0 & $+0.95^{*}$ & $+1.65$ & $+1.10$ \\
+C, 10 tác vụ & 0 & $-0.24^{*}$ & $-0.46$ & $-3.85$ \\
+T, Inc 10 & 0 & $-0.09^{*}$ & $-0.45$ & $-6.11$ \\
+C, 20 tác vụ & 0 & $-1.04^{*}$ & $-6.42$ & -- \\
+C, 50 tác vụ & 0 & $-1.67^{*}$ & $-8.89^{*}$ & -- \\
+\bottomrule
+\end{tabular}
+\end{table}
